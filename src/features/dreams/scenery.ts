@@ -1,4 +1,4 @@
-import {AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Points, PointsMaterial, SphereGeometry, Sprite, SpriteMaterial, TorusGeometry} from 'three';
+import {AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Points, PointsMaterial, SphereGeometry, Sprite, SpriteMaterial, TorusGeometry} from 'three';
 import type {Texture} from 'three';
 import {withoutInk} from '../apartment';
 import {NO_INK_LAYER} from '../art-style';
@@ -93,7 +93,6 @@ export const createSparks = (glow: Texture | null) => {
     }),
   };
 };
-export const createGroup = (...children: Parameters<Group['add']>) => new Group().add(...children);
 
 export type Pane = {x: number; y: number; z: number; w: number; h: number; turn: number; isLit: boolean};
 /** Усе вокны горада адной сеткай. */
