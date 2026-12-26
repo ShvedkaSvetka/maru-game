@@ -80,6 +80,7 @@ const party = createParty({
   onView: () => (guestView = guestView === 'eyes' ? 'behind' : 'eyes'),
   onChange: () => {
     if (party.mine) solo = party.mine;
+    for (const name of [party.mine, party.guest]) if (name) wakeUp(name);
     showMine();
     dragged = null;
     resetLook();
@@ -203,14 +204,19 @@ const switchTime = () => {
 timeButton.addEventListener('click', () => { switchTime(); timeButton.blur(); });
 showTime();
 
+/** Ката ўзяў гулец. Хто прыйшоў да хазяйкі, застаецца каля яе, пакуль яго не паклічуць клавішай. */
+function wakeUp(name: CatName) {
+  // у сне гуляюць іх двайнікі, а самі каты спяць
+  if (dreams.now) return;
+  const cat = cats[name];
+  if (isOnItsOwn(cat) && cat.life.kind !== 'hop' && !isInvited(name)) cats[name] = {...cat, motion: {...cat.motion, activity: cat.life.kind === 'asleep' ? 'sit' : 'stand'}, life: {kind: 'awake', idle: 0, fall: null}};
+  steering[name] = {yaw: cats[name].motion.heading, spin: 0};
+}
 /** Удваіх каты мяняюцца гульцамі, а без сябра гулец бярэ другога ката і будзіць яго. */
 const switchCat = () => {
   if (party.isOpen) return party.swap();
   solo = other(solo);
-  const cat = cats[solo];
-  // хто прыйшоў да хазяйкі, застаецца каля яе, пакуль яго не паклічуць клавішай
-  if (isOnItsOwn(cat) && cat.life.kind !== 'hop' && !isInvited(solo)) cats[solo] = {...cat, motion: {...cat.motion, activity: cat.life.kind === 'asleep' ? 'sit' : 'stand'}, life: {kind: 'awake', idle: 0, fall: null}};
-  steering[solo] = {yaw: cats[solo].motion.heading, spin: 0};
+  wakeUp(solo);
   dragged = null;
   showMine();
 };
@@ -828,7 +834,7 @@ const poseOwner = (dt: number) => {
     // нахіляецца да падлогі
     const floor = {x: owner.position.x + Math.sin(owner.heading) * 0.36, y: 0.14, z: owner.position.z + Math.cos(owner.heading) * 0.36};
     figure.setPet({from: floor, to: floor});
-  } else if (owner.errand === 'chore' && owner.chore && owner.worked > 0.2 && owner.worked < CHORE.done + 0.4) {
+  } else if (owner.errand === 'chore' && owner.chore && owner.alert === 0 && owner.worked > 0.2 && owner.worked < CHORE.done + 0.4) {
     // нахіляецца, і рука ходзіць туды-сюды
     const {at, stand} = owner.chore;
     const share = 0.42 / Math.max(0.42, Math.hypot(at.x - stand.x, at.z - stand.z));

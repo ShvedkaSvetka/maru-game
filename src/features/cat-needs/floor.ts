@@ -8,8 +8,8 @@ export const FLOOR_SPOTS: readonly Point[] = [{x: -0.5, z: 3.6}, {x: 0.1, z: 4.3
 /** Лужына: некалькі плоскіх кругоў зліваюцца ў адну пляму. */
 const createPuddle = () => {
   const object = new Group();
-  for (const [x, z, radius] of [[0, 0, 0.1], [0.08, 0.04, 0.065], [-0.07, 0.05, 0.055], [0.02, -0.08, 0.05]]) {
-    const drop = new Mesh(new CylinderGeometry(radius, radius * 1.04, 0.004, 28), toon('#f0d566'));
+  for (const [x, z, radius] of [[0, 0, 0.078], [0.065, 0.03, 0.052], [-0.056, 0.04, 0.044], [0.016, -0.064, 0.04]]) {
+    const drop = new Mesh(new CylinderGeometry(radius, radius * 1.04, 0.004, 28), toon('#f4b942'));
     drop.position.set(x, 0.003, z);
     drop.receiveShadow = true;
     object.add(drop);
