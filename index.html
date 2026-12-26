@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="be">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Маруся і Цімка</title>
+    <script type="module" crossorigin src="./assets/index-BrDiAfj4.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CB-a04ug.css">
+  </head>
+  <body>
+    <canvas id="scene" aria-label="Навагодняя кватэра з двума катамі"></canvas>
+    <video id="friend" muted autoplay playsinline aria-label="Кватэра вачыма вашага ката"></video>
+    <p id="hush" hidden>Гульня чакае: сябар згарнуў акно або звязь прапала</p>
+    <div class="hints">
+      <p id="marusia"><b>Маруся</b> <span>бегчы</span> <kbd>W</kbd><kbd>S</kbd> <span>паварот</span> <kbd>A</kbd><kbd>D</kbd> <span>скачок</span> <kbd>Прабел</kbd> <span>лапы</span> <kbd class="left">Q</kbd><kbd class="right">E</kbd> <span>зубы</span> <kbd class="mouth">F</kbd> <span>сесці</span> <kbd>E</kbd> <em>спіць</em></p>
+      <p id="timka"><b>Цімка</b> <span>бегчы</span> <kbd>↑</kbd><kbd>↓</kbd> <span>паварот</span> <kbd>←</kbd><kbd>→</kbd> <span>скачок</span> <kbd>Shift справа</kbd> <span>лапы</span> <kbd class="left">/</kbd><kbd class="right">Enter</kbd> <span>зубы</span> <kbd class="mouth">L</kbd> <span>сесці</span> <kbd>Enter</kbd> <em>спіць</em></p>
+    </div>
+    <section id="mischief">
+      <p>Хазяйка <b data-state></b>, <span data-doing></span></p>
+      <div class="bar"><i data-bar></i></div>
+      <dl>
+        <dt>Цацкі з ёлкі</dt><dd data-toys></dd>
+        <dt>Рэчы са сталоў</dt><dd data-things></dd>
+        <dt>Разбіта</dt><dd data-smashed></dd>
+        <dt>Пабудкі</dt><dd data-wakes></dd>
+        <dt>Гірлянды пагаслі</dt><dd data-lights></dd>
+        <dt>Палёты на хустцы</dt><dd data-carpets></dd>
+        <dt>Туалетная папера</dt><dd data-papers></dd>
+        <dt>Купанні ў мыйцы</dt><dd data-baths></dd>
+        <dt>Патопы</dt><dd data-floods></dd>
+        <dt>Кот на клавіятуры</dt><dd data-keyboards></dd>
+      </dl>
+      <p class="fun">Навагодняе</p>
+      <dl>
+        <dt>Раздзертыя падарункі</dt><dd data-gifts></dd>
+        <dt>Сарваныя ўпрыгожванні</dt><dd data-decor></dd>
+        <dt>Хлопушкі</dt><dd data-crackers></dd>
+        <dt>З'едзеныя стравы</dt><dd data-dishes></dd>
+        <dt>Акенцы календара</dt><dd data-sweets></dd>
+      </dl>
+      <p class="fun">Цікавосткі</p>
+      <dl>
+        <dt>Злоўленыя рыбкі</dt><dd data-fish></dd>
+        <dt>Звараная ўха</dt><dd data-soups></dd>
+        <dt>Злоўленыя птушкі</dt><dd data-birds></dd>
+        <dt>Укусы кур'ера</dt><dd data-courier></dd>
+        <dt>Адкрытыя пасылкі</dt><dd data-parcels></dd>
+        <dt>Сонечныя зайчыкі</dt><dd data-beams></dd>
+        <dt>Прышэльцы ў сне</dt><dd data-aliens></dd>
+        <dt>Дзікі ў сне</dt><dd data-boars></dd>
+      </dl>
+      <p class="news" data-news hidden></p>
+    </section>
+    <section id="dream" hidden>
+      <h2 data-title></h2>
+      <p class="catch"><span data-prey></span> <b data-caught></b></p>
+      <p class="bar" aria-hidden="true"><i data-left-bar></i></p>
+      <p class="left" data-left></p>
+      <p class="keys"><b class="marusia">Маруся</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span data-moves></span> <kbd>Прабел</kbd> <span data-jump></span> <kbd>Q</kbd><kbd>E</kbd> <span>лапа</span></p>
+      <p class="keys"><b class="timka">Цімка</b> <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> <span data-moves></span> <kbd>Shift справа</kbd> <span data-jump></span> <kbd>/</kbd><kbd>Enter</kbd> <span>лапа</span></p>
+    </section>
+    <div id="veil" aria-hidden="true"></div>
+    <button id="sleep" type="button" hidden></button>
+    <dialog id="together" aria-label="Гуляць удваіх">
+      <h2>Гуляць удваіх</h2>
+      <div data-pick>
+        <p>За каго гуляеце вы? Сябру дастанецца другі кот.</p>
+        <div class="row"><button type="button" data-cat="marusia" aria-pressed="false">Маруся</button><button type="button" data-cat="timka" aria-pressed="false">Цімка</button></div>
+      </div>
+      <div data-share hidden>
+        <label>1. Дашліце спасылку сябру <textarea data-link readonly rows="2"></textarea></label>
+        <button type="button" data-copy>Скапіяваць</button>
+        <label>2. Устаўце код-адказ ад сябра <textarea data-reply rows="2" spellcheck="false"></textarea></label>
+        <p data-note role="status"></p>
+      </div>
+      <div data-play hidden>
+        <p data-who></p>
+        <div class="row"><button type="button" data-swap>Памяняцца катамі</button><button type="button" data-leave>Скончыць гульню ўдваіх</button></div>
+      </div>
+      <button type="button" data-close>Зачыніць</button>
+    </dialog>
+    <section id="invited" hidden>
+      <h2 data-title>Адкрываю запрашэнне…</h2>
+      <p data-text></p>
+      <button type="button" data-join hidden>Далучыцца</button>
+      <div data-code hidden>
+        <label>Код-адказ <textarea data-reply readonly rows="3"></textarea></label>
+        <button type="button" data-copy>Скапіяваць</button>
+      </div>
+    </section>
+    <div class="actions">
+      <button id="duet" type="button">Гуляць удваіх</button>
+      <button id="trade" type="button">Памяняцца катамі</button>
+      <button id="tidy" type="button">Прыбраць усё (R)</button>
+      <button id="sound" type="button">Гук уключаны (M)</button>
+      <button id="time" type="button"></button>
+      <button id="camera" type="button"></button>
+    </div>
+  </body>
+</html>
