@@ -77,6 +77,23 @@ export const LITTERS = [rect(1.56, 2.08, 4.44, 4.82), rect(-4.52, -4, 4.93, 5.31
 /** Міскі каля бакавой сценкі халадзільніка. */
 export const BOWLS = {food: {x: 0.565, z: 2.36}, water: {x: 0.565, z: 2.64}, radius: 0.07, height: 0.05} as const;
 
+/** Шафы, якія адчыняе хазяйка. hole — ніша ў корпусе паміж вышынямі bottom і top, leaf — палатно ўздоўж фасада, shelf — вышыня паліцы, на якой нешта ляжыць, stand — дзе яна стаіць. name — у вінавальным склоне. */
+export type Cupboard = {id: string; name: string; hole: Rect; bottom: number; top: number; /** Да якога боку дзверы: да вокнаў ці да гасцёўні. */ side: 'minZ' | 'minX'; leaf: {from: number; to: number; y0: number; y1: number; /** На якім канцы завесы. */ hinge: 'from' | 'to'}; shelf: number; stand: Point; heading: number};
+export const CUPBOARDS = {
+  closet: {id: 'closet', name: 'шафу', hole: rect(-4.95, -4.57, CLOSET.minZ, 4.75), bottom: 0.06, top: 2.03, side: 'minZ', leaf: {from: -4.962, to: -4.558, y0: 0.045, y1: 2.04, hinge: 'from'}, shelf: 1.16, stand: {x: -4.76, z: 3.52}, heading: 0},
+  hall: {id: 'hall', name: 'шафу', hole: rect(-1.53, -1.01, HALL_CLOSET.minZ, 6.27), bottom: 0.06, top: 2.55, side: 'minZ', leaf: {from: -1.536, to: -0.998, y0: 0.045, y1: 2.6, hinge: 'to'}, shelf: 1.2, stand: {x: -1.27, z: 5.04}, heading: 0},
+  fridge: {id: 'fridge', name: 'халадзільнік', hole: rect(0.74, 1.274, FRIDGE.minZ, 2.83), bottom: 0.82, top: 1.97, side: 'minZ', leaf: {from: 0.707, to: 1.307, y0: 0.79, y1: 2.01, hinge: 'from'}, shelf: 1.24, stand: {x: 1.0, z: 1.6}, heading: 0},
+  counter: {id: 'counter', name: 'ніжнюю шафку', hole: rect(2.1, 2.66, 1.25, 1.71), bottom: 0.08, top: 0.73, side: 'minX', leaf: {from: 1.23, to: 1.73, y0: 0.06, y1: 0.82, hinge: 'to'}, shelf: 0.36, stand: {x: 1.46, z: 1.47}, heading: Math.PI / 2},
+  wall: {id: 'wall', name: 'верхнюю шафку', hole: rect(2.37, 2.67, 1.23, 1.71), bottom: 1.53, top: 2.12, side: 'minX', leaf: {from: 1.215, to: 1.725, y0: 1.515, y1: 2.132, hinge: 'to'}, shelf: 1.545, stand: {x: 1.8, z: 1.47}, heading: Math.PI / 2},
+} as const satisfies Record<string, Cupboard>;
+export type CupboardId = keyof typeof CUPBOARDS;
+export const CUPBOARD_IDS = Object.keys(CUPBOARDS) as CupboardId[];
+/** Дзе ў шафе ляжыць знаходка. */
+export const shelfSpot = ({hole, shelf, side}: Cupboard) => ({x: side === 'minX' ? hole.minX + 0.13 : (hole.minX + hole.maxX) / 2, y: shelf, z: side === 'minX' ? (hole.minZ + hole.maxZ) / 2 : hole.minZ + 0.15});
+
+/** Люстры над сталом і ложкам: вісяць ніжэй за камеру, якая глядзіць на чалавека. */
+export const LAMPS = [{x: TABLE.x, z: TABLE.z, radius: 0.5}, {x: -4.284, z: 2.1, radius: 0.44}] as const;
+
 /** Крохкае і цвёрдае на мэблі: лямпа-зорка, домік-свяцільнік, манітор. Кот абыходзіць іх, а не праходзіць скрозь. */
 export const STAR_LAMP = rect(-2.68, -2.3, 0.15, 0.6);
 export const LITTLE_HOUSE = rect(-2.6, -2.42, 2.12, 2.3);

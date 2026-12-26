@@ -33,7 +33,7 @@ kbd.mouth { background: #ffc0cf; }
 .ring.left { border-color: #8fd0ff; }
 .ring.right { border-color: #ffbd5a; }
 .ring.mouth { border-color: #ff8fab; }
-.speech { position: fixed; z-index: 1; margin: 0; padding: 4px 18px 6px; border-radius: 22px; background: #fff3e2; color: #35284a; font-size: 30px; font-weight: 800; pointer-events: none; transform: translate(-50%, -100%); transform-origin: 50% 0; animation: meow 0.35s; }
+.speech { position: fixed; z-index: 1; width: max-content; max-width: 92vw; margin: 0; padding: 4px 18px 6px; border-radius: 22px; background: #fff3e2; color: #35284a; font-size: 30px; font-weight: 800; pointer-events: none; transform: translate(-50%, -100%); transform-origin: 50% 0; animation: meow 0.35s; }
 .speech::after { content: ''; position: absolute; left: 50%; bottom: -9px; width: 20px; height: 12px; margin-left: -10px; background: #fff3e2; clip-path: polygon(0 0, 100% 0, 40% 100%); }
 .speech[hidden] { display: none; }
 @keyframes meow { 0% { scale: 0.2; } 60% { scale: 1.15; } 100% { scale: 1; } }
@@ -60,7 +60,13 @@ kbd.mouth { background: #ffc0cf; }
 #friend, #hush, .guest #scene, .guest #duet, .guest #tidy, .guest #time { display: none; }
 .guest #friend { position: fixed; inset: 0; display: block; width: 100%; height: 100%; object-fit: fill; background: #171631; touch-action: none; }
 .guest:not(.playing) :is(.hints, #mischief, .actions, #dream, #sleep, .speech) { display: none; }
-[data-mine='marusia'] #timka, [data-mine='timka'] #marusia { display: none; }
+[data-mine='marusia'] #timka, [data-mine='timka'] #marusia, [data-mine='owner'] :is(#marusia, #timka), body:not([data-mine='owner']) #owner { display: none; }
+/* кім гуляць */
+#who { display: flex; gap: 2px; padding: 0; border-radius: 12px; overflow: clip; background: #35284a; }
+#who button { border-radius: 0; }
+#who button:focus-visible { outline-offset: -3px; }
+#who [aria-pressed='true'] { background: #ffcf8a; }
+#who[hidden], .guest #who { display: none; }
 [data-mine='marusia'] #dream .timka, [data-mine='timka'] #dream .marusia { display: none; }
 #hush:not([hidden]) { position: fixed; z-index: 2; top: 40%; left: 50%; display: block; margin: 0; padding: 12px 22px; border-radius: 16px; background: rgb(35 26 48 / 0.85); transform: translateX(-50%); }
 #together, #invited { position: fixed; z-index: 3; width: min(440px, calc(100vw - 32px)); padding: 18px 22px 20px; border: 0; border-radius: 20px; background: #2b2140; color: #fff3e2; }
@@ -76,6 +82,66 @@ kbd.mouth { background: #ffc0cf; }
 #together [data-close] { margin-top: 12px; background: rgb(255 243 226 / 0.16); color: #fff3e2; }
 #together [data-note]:not(:empty) { margin-top: 4px; color: #ffcf8a; }
 #together [hidden], #invited [hidden], #invited[hidden] { display: none; }
+/* нататкі каля кампутара */
+#notes { position: fixed; z-index: 3; inset: 0 14px auto auto; top: 50%; width: min(470px, calc(100vw - 28px)); max-height: calc(100dvh - 120px); margin: 0; padding: 16px 20px 18px; overflow: auto; border: 0; border-radius: 20px; background: #2b2140; color: #fff3e2; transform: translateY(-50%); }
+#notes h2 { margin: 0 0 10px; font-size: 21px; }
+#notes ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin: 0 0 12px; padding: 0; list-style: none; }
+#notes li { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-height: 92px; padding: 10px; border-radius: 3px 3px 14px 3px; color: #35284a; font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+#notes li button { align-self: flex-start; padding: 3px 8px; border-radius: 8px; background: rgb(53 40 74 / 0.12); font-size: 12px; }
+#notes li button:hover { background: rgb(53 40 74 / 0.25); }
+#notes label { display: block; font-weight: 600; }
+#notes textarea { display: block; width: 100%; margin: 6px 0 8px; padding: 8px 10px; border: 0; border-radius: 10px; background: #fff3e2; color: #35284a; font: inherit; resize: none; }
+#notes textarea:focus-visible { outline: 3px solid #ff9d55; }
+#notes p { margin: 0 0 8px; color: #ffcf8a; }
+#notes p:empty { display: none; }
+#notes .row { display: flex; flex-wrap: wrap; gap: 8px; }
+#notes [data-close] { background: rgb(255 243 226 / 0.16); color: #fff3e2; }
+#notes button:disabled { opacity: 0.5; cursor: default; }
+/* экран кампутара */
+#computer { position: fixed; z-index: 3; inset: 0; width: min(900px, calc(100vw - 28px)); height: min(600px, calc(100dvh - 40px)); margin: auto; padding: 0; overflow: hidden; border: 10px solid #26252b; border-radius: 18px; background: linear-gradient(160deg, #3d6f83, #6a5a9a 70%, #c98a8f); color: #2a2438; outline: none; }
+#computer :is(.desktop, .window)[hidden] { display: none; }
+#computer .desktop { display: flex; gap: 18px; padding: 26px; }
+#computer .app { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 118px; padding: 12px 6px; background: rgb(23 22 49 / 0.35); color: #fff; font-size: 14px; }
+#computer .app:hover { background: rgb(23 22 49 / 0.6); }
+#computer .app i { width: 58px; height: 58px; }
+#computer .app .chrome { border: 5px solid #fff; border-radius: 50%; background: radial-gradient(circle, #4a86e0 0 10px, #fff 10.5px 14px, transparent 14.5px), conic-gradient(from -60deg, #dc4a3d 0 120deg, #f3c23c 0 240deg, #45a058 0); }
+#computer .app .paper { width: 46px; border-radius: 4px; background: linear-gradient(#fff 12px, transparent 0), repeating-linear-gradient(#fff 0 6px, #9fb4cc 6px 9px); }
+#computer .window { position: absolute; inset: 12px 12px 62px; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: #fff; }
+#computer header { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 14px; background: #dcd6e6; font-size: 13px; }
+#computer header button { padding: 2px 11px; background: none; font-size: 18px; line-height: 1.3; }
+#computer .address { display: flex; gap: 6px; padding: 8px 10px; }
+#computer .address button { padding: 6px 12px; background: #ece8f2; }
+#computer .address button:disabled { opacity: 0.4; cursor: default; }
+#computer input { flex: 1; min-width: 0; padding: 7px 14px; border: 0; border-radius: 18px; background: #ece8f2; color: inherit; font: inherit; }
+#computer :is(input, textarea):focus-visible { outline: 3px solid #ff9d55; outline-offset: -1px; }
+#computer nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px 8px; border-bottom: 1px solid #dcd6e6; }
+#computer nav button { padding: 4px 10px; border-radius: 8px; background: none; }
+#computer :is(nav, header, .address) button:hover:not(:disabled) { background: #cfc6de; }
+#computer .page { flex: 1; min-height: 0; padding: 16px 22px 20px; overflow: auto; }
+#computer .page.framed { display: flex; flex-direction: column; padding: 10px 0 0; overflow: hidden; }
+#computer .framed .mark { padding: 0 14px; }
+#computer iframe { flex: 1; width: 100%; border: 0; }
+#computer :is(h3, p) { margin: 0 0 10px; }
+#computer h3 { font-size: 24px; }
+#computer a { color: #2f57a8; }
+#computer .mark { color: #615a70; font-size: 13px; }
+#computer .page ul { display: grid; gap: 12px; margin: 0 0 12px; padding: 0; list-style: none; }
+#computer .goods { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
+#computer .page li { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: #f4f1f8; font-size: 14px; }
+#computer .goods li b { flex: 1; }
+#computer .picture { font-size: 42px; line-height: 1.2; }
+#computer .goods button { background: #ffcf8a; }
+#computer .goods button:disabled { background: #e2dde9; color: #615a70; cursor: default; }
+#computer .now { font-size: 18px; }
+#computer .now b { margin-right: 6px; font-size: 44px; }
+#computer .days { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+#computer .window textarea { flex: 1; min-height: 0; padding: 18px 22px; border: 0; background: #fff; color: inherit; font: 16px/1.55 Georgia, serif; resize: none; }
+#computer footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; background: #f4f1f8; font-size: 13px; }
+#computer footer p { margin: 0; }
+#computer footer button { background: #ffcf8a; }
+#computer footer button:disabled { background: #e2dde9; color: #615a70; cursor: default; }
+#computer .answer:not(:empty) { margin: 0; padding: 10px 14px; background: #dff0d8; font-weight: 600; }
+#computer .leave { position: absolute; right: 12px; bottom: 12px; }
 #veil { position: fixed; inset: 0; opacity: 0; background: radial-gradient(circle, #fff3e2, #c9b0ff 70%); pointer-events: none; }
 #sleep { position: fixed; left: 50%; bottom: 66px; transform: translateX(-50%); padding: 11px 20px; background: #d9c6ff; font-size: 15px; }
 /* у сне ўнізе бегаюць каты */
@@ -92,6 +158,7 @@ button:focus-visible { outline: 3px solid #ff9d55; outline-offset: 3px; }
 @media (max-width: 1100px) {
   #sleep { bottom: 120px; }
   .hints p { font-size: 12px; }
+  #who button { padding: 6px 8px; }
   #mischief dl, #mischief .fun { display: none; }
   .actions { flex-wrap: wrap; justify-content: flex-end; max-width: 330px; }
   button { padding: 6px 10px; font-size: 12px; }
@@ -104,5 +171,5 @@ button:focus-visible { outline: 3px solid #ff9d55; outline-offset: 3px; }
 }
 /* у вузкім акне шкала стаіць над кнопкамі, а не пад імі */
 @media (max-width: 620px) {
-  #mischief { bottom: 88px; }
+  #mischief { bottom: 128px; }
 }

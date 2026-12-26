@@ -8,6 +8,8 @@ import {CHORE, pickChore, RAGE} from './chores';
 import type {Chore, Job} from './chores';
 import type {Expression} from './face';
 import type {Posture} from './figure';
+import {LEAD_SPEED, stroll} from './lead';
+import type {Lead} from './lead';
 import {STATIONS} from './stations';
 import type {Errand, Station} from './stations';
 import {createWalk, isOut, planWalk, stepWalk, WALKS} from './walk';
@@ -18,7 +20,7 @@ import type {Walk} from './walk';
  * isGuest — прыйшоў па запрашэнні і ўладкаваўся; isIdle — ім ніхто не гуляе, можа прыйсці сам.
  */
 export type SeenCat = Point & {name: CatName; y: number; isStill: boolean; isGuest: boolean; isIdle: boolean};
-export type OwnerWorld = {cats: readonly SeenCat[]; /** Шкала хазяйкі ад 0 да 100. */ anger: number; isEvening: boolean; /** Нешта тэрміновае: кур'ер званіў ці бяжыць вада. */ summons?: 'door' | 'sink' | null; /** Толькі што з працоўнага стала нешта ўпала. */ hasFallen?: boolean; /** Рэчы з працоўнага стала ляжаць на падлозе. */ isDeskMessy?: boolean; /** На клавіятуры кот або яна на падлозе: друкаваць няма на чым. */ isKeyboardTaken?: boolean; /** Хатнія справы, самая важная першая. */ jobs?: readonly Job[]; /** 0..1 — наколькі адчыненыя ўваходныя дзверы. */ door?: number; obstacles: readonly Obstacle[]; area: Rect};
+export type OwnerWorld = {cats: readonly SeenCat[]; /** Шкала хазяйкі ад 0 да 100. */ anger: number; isEvening: boolean; /** Нешта тэрміновае: кур'ер званіў ці бяжыць вада. */ summons?: 'door' | 'sink' | null; /** Толькі што з працоўнага стала нешта ўпала. */ hasFallen?: boolean; /** Рэчы з працоўнага стала ляжаць на падлозе. */ isDeskMessy?: boolean; /** На клавіятуры кот або яна на падлозе: друкаваць няма на чым. */ isKeyboardTaken?: boolean; /** Хатнія справы, самая важная першая. */ jobs?: readonly Job[]; /** 0..1 — наколькі адчыненыя ўваходныя дзверы. */ door?: number; /** Яе вядзе гулец: сама яна спраў не выбірае. */ lead?: Lead; obstacles: readonly Obstacle[]; area: Rect};
 
 /** Колькі секунд удзень яна працуе за кампутарам, накрывае на стол і есць. Увечары глядзіць тэлявізар. */
 export const DURATION = {work: 110, table: 25, meal: 45} as const;
@@ -50,7 +52,10 @@ const PET_ANGER = 30;
 const HEAD_TURN = 1.05;
 const TURN_SPEED = 2.6;
 const WALK_SPEED = 0.85;
-const RADIUS = 0.16;
+export const OWNER_RADIUS = 0.16;
+const RADIUS = OWNER_RADIUS;
+/** Дакуль яна дацягваецца да ката, калі гулец просіць яго пагладзіць. */
+const LEAD_REACH = 0.95;
 const SIT_TIME = 1.1;
 
 export type Owner = {
@@ -94,15 +99,17 @@ const faceOf = (anger: number, isAlert: boolean): Expression => (anger >= PET_AN
 
 /** Пад сталамі чалавек не ходзіць, таму для яе яны суцэльныя. */
 const solids = new WeakMap<readonly Obstacle[], Obstacle[]>();
-const solidOf = (obstacles: readonly Obstacle[]) => {
+export const solidOf = (obstacles: readonly Obstacle[]) => {
   const known = solids.get(obstacles) ?? obstacles.map((o) => ({...o, passUnder: false}));
   solids.set(obstacles, known);
   return known;
 };
 
 /** Што яна робіць далей. Пакуль злуецца на шкоду ці Цімка просіць яго расчасаць, спраў не мяняе. */
-const pickErrand = ({errand, task, call, alert, dish, walk, chore}: Owner, isEvening: boolean, summons: Errand | null): Errand => {
+const pickErrand = ({errand, task, call, alert, dish, walk, chore}: Owner, isEvening: boolean, summons: Errand | null, lead?: Lead): Errand => {
   if (isOut(walk)) return 'walk';
+  // распранаецца, а потым слухаецца
+  if (lead) return walk.stage !== 'home' ? 'walk' : lead.errand === 'chore' && !chore ? 'free' : lead.errand;
   if (alert > 0) return errand;
   if (summons) return summons;
   if (chore) return 'chore';
@@ -121,10 +128,11 @@ const stepDish = (owner: Owner, dt: number): Owner => {
   if (dish.stage === 'cook') return {...owner, dish: {stage: 'eat', spent: 0}};
   return task === 'work' ? {...owner, dish: null} : {...owner, dish: null, task: 'work', spent: 0};
 };
-/** Час справы ідзе, толькі пакуль яна сапраўды ёй занятая. */
-const stepTask = (owner: Owner, dt: number): Owner => {
+/** Час справы ідзе, толькі пакуль яна сапраўды ёй занятая. Пакуль яе вядзе гулец, справы дня чакаюць. */
+const stepTask = (owner: Owner, isLed: boolean, dt: number): Owner => {
   const {task, place, errand, call, visit, alert, dish} = owner;
   if (dish) return stepDish(owner, dt);
+  if (isLed) return owner;
   if (owner.mess !== null) return owner;
   if (place !== task || errand !== task || alert > 0) return owner;
   const spent = owner.spent + dt;
@@ -141,13 +149,16 @@ const stepMess = ({mess, place, errand, seat, alert}: Owner, {hasFallen, isDeskM
 };
 
 /** Дзе яна цяпер спынілася: у хатняй справы месца кожны раз сваё. */
-const stationOf = ({place, chore, position, heading}: Owner): Station => (place !== 'chore' ? STATIONS[place] : chore ?? {stand: position, heading});
+const stationOf = ({place, chore, position, heading}: Owner): Station => (place !== 'chore' && place !== 'free' ? STATIONS[place] : (place === 'chore' && chore) || {stand: position, heading});
 const isArrived = ({place, errand, chore, position}: Owner) => place === errand && (errand !== 'chore' || (chore !== null && distance(position, chore.stand) < 0.05));
 
 /** Хатнія справы: бярэ наступную, калі вольная, а ў лютасці — адну за адной, і больш нічога не робіць. */
-const stepChore = (owner: Owner, {jobs = [], obstacles, area, cats, summons}: OwnerWorld, dt: number): Owner => {
+const stepChore = (state: Owner, {jobs = [], obstacles, area, cats, summons, lead}: OwnerWorld, dt: number): Owner => {
+  // справу выбраў гулец; новая пачынаецца нанова
+  const owner = lead ? {...state, chore: lead.chore, worked: lead.chore && lead.chore.id === state.chore?.id ? state.worked : 0} : state;
   const {chore, seat, alert, walk} = owner;
-  const isFurious = owner.isRaging || owner.anger >= RAGE.from;
+  const isFurious = !lead && (owner.isRaging || owner.anger >= RAGE.from);
+  if (lead && !chore) return {...owner, sinceChore: owner.sinceChore + dt, isRaging: false};
   if (chore) {
     const isWorking = owner.errand === 'chore' && isArrived(owner) && seat === 0 && alert === 0;
     const worked = isWorking ? owner.worked + dt * (owner.isRaging ? RAGE.haste : 1) : owner.worked;
@@ -165,7 +176,7 @@ const stepChore = (owner: Owner, {jobs = [], obstacles, area, cats, summons}: Ow
 };
 
 /** Устае, ідзе, садзіцца. */
-const move = (owner: Owner, {obstacles, area}: OwnerWorld, dt: number): Owner => {
+const move = (owner: Owner, {obstacles, area, lead}: OwnerWorld, dt: number): Owner => {
   const {errand, seat, position, heading} = owner;
   const station = stationOf(owner);
   const face = (goal: number, speed = TURN_SPEED) => {
@@ -177,6 +188,8 @@ const move = (owner: Owner, {obstacles, area}: OwnerWorld, dt: number): Owner =>
     const to = station.seat ?? station.stand;
     return {...owner, seat: next, speed: 0, position: {x: station.stand.x + (to.x - station.stand.x) * t, z: station.stand.z + (to.z - station.stand.z) * t}, heading: face(station.heading).heading};
   };
+  // спачатку ўстае, а потым ідзе па клавішах
+  if (errand === 'free') return seat > 0 ? settle(Math.max(0, seat - dt / SIT_TIME)) : stroll({...owner, place: 'free', path: [], busy: 0}, lead ?? {direction: {x: 0, z: 0}}, RADIUS, solidOf(obstacles), area, dt);
   if (isArrived(owner)) {
     if (!station.seat) return {...owner, speed: 0};
     if (owner.mess !== null) return seat > 0 ? settle(Math.max(0, seat - dt / SIT_TIME)) : {...owner, speed: 0};
@@ -191,8 +204,8 @@ const move = (owner: Owner, {obstacles, area}: OwnerWorld, dt: number): Owner =>
   const [next] = path;
   const left = distance(next, position);
   if (path.length === 1 && left < 0.03) return {...owner, position: goal, place: errand, busy: 0, path: [], speed: 0};
-  const turned = face(Math.atan2(next.x - position.x, next.z - position.z), TURN_SPEED * (owner.isRaging ? 3.2 : 1.7));
-  const step = turned.isFacing ? Math.min(left, (owner.isRaging ? RAGE.speed : WALK_SPEED) * dt) : 0;
+  const turned = face(Math.atan2(next.x - position.x, next.z - position.z), TURN_SPEED * (owner.isRaging || lead ? 3.2 : 1.7));
+  const step = turned.isFacing ? Math.min(left, (owner.isRaging ? RAGE.speed : lead ? LEAD_SPEED : WALK_SPEED) * dt) : 0;
   return {...owner, path, heading: turned.heading, speed: step / dt, position: {x: position.x + ((next.x - position.x) / (left || 1)) * step, z: position.z + ((next.z - position.z) / (left || 1)) * step}};
 };
 
@@ -233,26 +246,28 @@ const stepCuddle = (owner: Owner, marusia: SeenCat | undefined, dt: number): num
 };
 
 export const stepOwner = (state: Owner, world: OwnerWorld, dt: number): Owner => {
-  const {cats, anger} = world;
+  const {cats, anger, lead} = world;
   // за дзвярыма яна нічога не бачыць і не чуе
   if (isOut(state.walk)) return {...stepWalk(state, {isAtDoor: true, door: world.door ?? 1}, dt), errand: 'walk', place: 'walk', path: [], seat: 0, anger, alert: 0, mess: null, chore: null, worked: 0, isRaging: false, pet: null, beside: 0, yaw: 0, pitch: 0, posture: 'stand', expression: 'calm'};
-  // у лютасці не стаіць і не сварыцца, а бяжыць прыбіраць
-  const alert = state.isRaging ? 0 : anger > state.anger + 0.5 ? ALERT_TIME : Math.max(0, state.alert - dt);
-  const mess = state.isRaging ? null : stepMess({...state, alert}, world, dt);
+  // калі яе вядзе гулец, і ў лютасці не стаіць і не сварыцца, а бяжыць прыбіраць
+  const alert = state.isRaging || lead ? 0 : anger > state.anger + 0.5 ? ALERT_TIME : Math.max(0, state.alert - dt);
+  const mess = state.isRaging || lead ? null : stepMess({...state, alert}, world, dt);
   const isAlert = mess === null ? alert > 0 : mess < TIDYING.scold;
   const isPicking = mess !== null && !isAlert;
   const timka = cats.find(({name}) => name === 'timka');
   const chored = stepChore({...state, alert, mess, anger}, world, dt);
-  const asked = stepTask(comeToDesk(askForBrush({...chored, busy: state.busy + dt}, timka, dt), timka, !world.isKeyboardTaken, dt), dt);
+  const asked = stepTask(comeToDesk(askForBrush({...chored, busy: state.busy + dt}, timka, dt), timka, !world.isKeyboardTaken, dt), lead !== undefined, dt);
   // на шпацыр ідзе, калі нікога не гладзіць, нічога не варыць і не злуецца
-  const isFree = !isAlert && !isPicking && !world.summons && anger < PET_ANGER && !state.pet && !asked.chore && !asked.dish && asked.call === null && asked.visit === null && state.place === state.errand && !cats.some(({isGuest}) => isGuest);
-  asked.walk = planWalk(asked.walk, isFree, dt);
-  const errand = pickErrand(asked, world.isEvening, world.summons ?? null);
+  const isFree = !lead && !isAlert && !isPicking && !world.summons && anger < PET_ANGER && !state.pet && !asked.chore && !asked.dish && asked.call === null && asked.visit === null && state.place === state.errand && !cats.some(({isGuest}) => isGuest);
+  asked.walk = lead && asked.walk.stage === 'dress' ? {...asked.walk, stage: 'home', time: 0} : planWalk(asked.walk, isFree, dt);
+  const errand = pickErrand(asked, world.isEvening, world.summons ?? null, lead);
   const moved = move({...asked, errand, path: errand === asked.errand && asked.chore === state.chore ? asked.path : []}, world, dt);
   const owner = stepWalk(moved, {isAtDoor: moved.place === 'walk' && errand === 'walk' && !isAlert, door: world.door ?? 1}, dt);
   const {position, seat} = owner;
   const {heading: ahead, seat: chair} = stationOf(owner);
-  const isStanding = isArrived(owner) && !chair;
+  /** Каго гладзіць, выбраў гулец. */
+  const wish = errand === 'free' && seat === 0 ? lead?.pet ?? null : null;
+  const isStanding = errand === 'free' ? wish !== null : isArrived(owner) && !chair;
   // хатняя справа: рукі занятыя, глядзіць на яе, а не на катоў
   const isChoring = errand === 'chore' && isStanding && !isAlert;
 
@@ -261,7 +276,7 @@ export const stepOwner = (state: Owner, world: OwnerWorld, dt: number): Owner =>
   // за кампутарам дастае толькі да ката на стале
   const isAtDesk = owner.place === 'work' && errand === 'work' && seat === 1;
   // кур'ер ці вада важнейшыя, каля пліты рукі занятыя; пад сталом ката не дастаць
-  const canPet = (cat: SeenCat) => !world.summons && errand !== 'walk' && errand !== 'chore' && ((isStanding && owner.place !== 'cook') || (isAtDesk && cat.y > 0.6)) && !isAlert && anger < PET_ANGER && (cat.isStill || (isAtDesk && cat.isGuest)) && reach(cat) < (isAtDesk ? DESK_REACH : PET_REACH) && (cat.y > 0.5 || distance(cat, TABLE) > TABLE.radius);
+  const canPet = (cat: SeenCat) => errand === 'free' || errand === 'notes' ? wish === cat.name && reach(cat) < LEAD_REACH : !world.summons && errand !== 'walk' && errand !== 'chore' && ((isStanding && owner.place !== 'cook') || (isAtDesk && cat.y > 0.6)) && !isAlert && anger < PET_ANGER && (cat.isStill || (isAtDesk && cat.isGuest)) && reach(cat) < (isAtDesk ? DESK_REACH : PET_REACH) && (cat.y > 0.5 || distance(cat, TABLE) > TABLE.radius);
   const near = pickFavourite(cats.filter(canPet), state.pet, state.beside);
   // новы кот пачынае чакаць нанова
   const beside = near ? (state.pet && state.pet !== near.name ? 0 : state.beside) + dt : 0;
@@ -286,7 +301,7 @@ export const stepOwner = (state: Owner, world: OwnerWorld, dt: number): Owner =>
     ...owner, heading, beside, pet, cuddle: stepCuddle(owner, cats.find(({name}) => name === 'marusia'), dt),
     yaw: isLooking ? Math.max(-HEAD_TURN, Math.min(HEAD_TURN, yaw)) : 0,
     pitch: isLooking ? Math.min(0.55, Math.atan2(eyes - seen.y - 0.2, reach(seen))) : 0,
-    posture: seat > 0 ? (owner.place === 'work' ? (world.isKeyboardTaken ? 'tv' : 'work') : owner.place === 'tv' ? 'tv' : 'meal') : isWalking || !isTurning ? 'stand' : isAlert ? 'cross' : pet || isPicking || isChoring ? 'pet' : owner.place === 'door' ? 'stand' : owner.place === 'walk' ? 'busy' : owner.place === 'cook' ? 'cook' : owner.place === 'sink' && anger >= PET_ANGER ? 'cross' : 'busy',
+    posture: seat > 0 ? (owner.place === 'work' ? (world.isKeyboardTaken ? 'tv' : 'work') : owner.place === 'tv' ? 'tv' : 'meal') : isWalking || !isTurning ? 'stand' : isAlert ? 'cross' : pet || isPicking || isChoring ? 'pet' : owner.place === 'door' || owner.place === 'free' || owner.place === 'notes' ? 'stand' : owner.place === 'walk' ? 'busy' : owner.place === 'cook' ? 'cook' : owner.place === 'sink' && anger >= PET_ANGER ? 'cross' : 'busy',
     expression: pet ? 'calm' : faceOf(anger, isAlert),
   };
 };

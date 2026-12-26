@@ -2,8 +2,8 @@ import {isWalledOff, pushOut} from '../../shared/collision';
 import type {Obstacle, Point, Rect} from '../../shared/collision';
 import {findPath} from '../../shared/path';
 
-/** Хатняя справа: насыпаць корм, памяняць ваду, пачысціць латок, выцерці падлогу або прыбраць за катамі. */
-export type Job = {id: string; at: Point; /** Клопат пра катоў: робіць заўсёды. Астатняе прыбірае толькі ў лютасці. */ isCare: boolean; /** Не чакае паўзы паміж справамі. */ isUrgent?: boolean};
+/** Хатняя справа: насыпаць корм, памяняць ваду, пачысціць латок, выцерці падлогу, зачыніць балкон або прыбраць за катамі. */
+export type Job = {id: string; at: Point; /** Клопат пра катоў: робіць заўсёды. Астатняе прыбірае толькі ў лютасці. */ isCare: boolean; /** Не чакае паўзы паміж справамі. */ isUrgent?: boolean; /** Дзе стаць, калі нельга абы-дзе побач. */ spot?: Point};
 /** Дзе яна для гэтага стане. */
 export type Chore = Job & {stand: Point; heading: number};
 
@@ -34,6 +34,6 @@ export const pickChore = (jobs: readonly Job[], isRaging: boolean, skipped: read
   const open = jobs.filter(({id, isCare}) => (isRaging || isCare) && !skipped.includes(id));
   const job = isRaging ? [...open].sort((a, b) => distance(a) - distance(b))[0] : open[0];
   if (!job) return {chore: null, skipped};
-  const stand = approach(job.at, from, radius, obstacles, area);
+  const stand = job.spot ?? approach(job.at, from, radius, obstacles, area);
   return stand ? {chore: {...job, stand, heading: Math.atan2(job.at.x - stand.x, job.at.z - stand.z)}, skipped} : {chore: null, skipped: [...skipped, job.id]};
 };

@@ -4,10 +4,10 @@ import type {Bed} from '../cat-movement';
 import type {Stage} from '../cat-view';
 import {DESK_VIEW} from './desk';
 
-/** work — працуе за кампутарам, table — накрывае на стол, meal — есць, tv — глядзіць тэлявізар, door — сустракае кур'ера, sink — закрывае кран, cook — варыць уху, walk — ідзе на шпацыр, chore — хатняя справа: месца кожны раз іншае. */
-export type Errand = 'work' | 'table' | 'meal' | 'tv' | 'door' | 'sink' | 'cook' | 'walk' | 'chore';
+/** work — працуе за кампутарам, table — накрывае на стол, meal — есць, tv — глядзіць тэлявізар, door — сустракае кур'ера, sink — закрывае кран, cook — варыць уху, walk — ідзе на шпацыр, chore — хатняя справа: месца кожны раз іншае, notes — чытае нататкі каля кампутара, free — ходзіць, куды вядзе гулец. */
+export type Errand = 'work' | 'table' | 'meal' | 'tv' | 'door' | 'sink' | 'cook' | 'walk' | 'chore' | 'notes' | 'free';
 /** Справы са сталым месцам. */
-export type StationName = Exclude<Errand, 'chore'>;
+export type StationName = Exclude<Errand, 'chore' | 'free'>;
 export type Station = {stand: Point; heading: number; /** Дзе сядзіць, калі гэта не стоячы занятак. */ seat?: Point};
 export const STATIONS: Record<StationName, Station> = {
   // у спальні, тварам да манітора
@@ -19,6 +19,8 @@ export const STATIONS: Record<StationName, Station> = {
   door: {stand: {x: 0.03, z: 5.12}, heading: 0},
   walk: {stand: {x: 0.03, z: 5.12}, heading: 0},
   sink: {stand: {x: 1.88, z: 2.05}, heading: 0.15},
+  // дошка на сцяне за сталом, злева ад манітора
+  notes: {stand: {x: -3.78, z: 1.2}, heading: Math.PI / 2},
   // каструля справа ад яе, пад правай рукой
   cook: {stand: {x: 1.83, z: 1.2}, heading: Math.PI / 2},
 };

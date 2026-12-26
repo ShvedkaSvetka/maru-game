@@ -1,4 +1,5 @@
 import {BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, MeshBasicMaterial, Object3D, Points, PointsMaterial, SphereGeometry} from 'three';
+import {createCupboards} from './cupboards';
 import {createBalconyDoor, createEntranceDoor, createToiletLid} from './doors';
 import {createHumidifier} from './humidifier';
 import {TREE} from './layout';
@@ -80,6 +81,7 @@ export const createApartment = () => {
   const monitor = createMonitor();
   const things = createThings();
   const doors = {balcony: createBalconyDoor(), entrance: createEntranceDoor(), lid: createToiletLid()};
+  const cupboards = createCupboards();
   const living = createLiving(shell);
   const rooms = [living, createKitchen(shell), createBedroom(shell), createHall(shell), createWardrobe(shell), createBathroom(shell), createToilet(shell)];
   const uprights: Upright[] = [...Object.values(shell.walls), ...Object.values(shell.openings), ...shell.leaves, ...rooms.flatMap((room) => room.uprights)];
@@ -98,7 +100,7 @@ export const createApartment = () => {
   for (const {object: upright} of uprights) bake(upright);
   for (const room of rooms) bake(room.object);
   bake(shell.object);
-  object.add(shell.object, ...rooms.map((room) => room.object), ...uprights.map((upright) => upright.object), tree.object, ...things.map((thing) => thing.object), humidifier.object, television.object, monitor.object, ...Object.values(doors).map((door) => door.object), balconyLights.object, snow.object, lights.object);
+  object.add(shell.object, ...rooms.map((room) => room.object), ...uprights.map((upright) => upright.object), tree.object, ...things.map((thing) => thing.object), humidifier.object, television.object, monitor.object, ...Object.values(doors).map((door) => door.object), cupboards.object, balconyLights.object, snow.object, lights.object);
 
   const setTime = (time: DayTime) => {
     shell.views.day.visible = time === 'day';
@@ -117,6 +119,7 @@ export const createApartment = () => {
     monitor,
     /** Тое, што каты і хазяйка адчыняюць. */
     doors,
+    cupboards: cupboards.doors,
     things,
     /** Лямпы, да якіх дастае лапа. */
     lamps: living.lamps.map((lamp) => (lamp.name === 'зорку' ? {...lamp, setOn: (isOn: boolean) => {
@@ -129,7 +132,7 @@ export const createApartment = () => {
       lights.setTreeLight(tree.lit);
       humidifier.update(dt, time);
       television.update(time);
-      for (const door of Object.values(doors)) door.update(dt);
+      for (const door of [...Object.values(doors), ...Object.values(cupboards.doors)]) door.update(dt);
       snow.update(dt, time);
       for (const {update} of [balconyLights, bedroomLights, hallLights]) update(time);
     },

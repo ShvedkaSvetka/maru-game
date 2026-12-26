@@ -1,5 +1,6 @@
 import {Color, PCFShadowMap, Scene, Timer, Vector3, WebGLRenderer} from 'three';
-import {BALCONY_GATE, BEDS, createApartment, createScarfMaterial, HEIGHT, HOME, HUMIDIFIER, OBSTACLES, obstaclesOf, PAPER, PERCH, POT, SCARF_HOME, THING_OBSTACLES, TREE, WALK_AREA} from '../features/apartment';
+import {BALCONY_GATE, BEDS, createApartment, createScarfMaterial, CUPBOARDS, HEIGHT, HOME, HUMIDIFIER, OBSTACLES, obstaclesOf, PAPER, PERCH, POT, SCARF_HOME, shelfSpot, THING_OBSTACLES, TREE, WALK_AREA} from '../features/apartment';
+import type {CupboardId} from '../features/apartment';
 import {createCatModel, createInkPipeline, SWIPE_CONTACT} from '../features/art-style';
 import type {CatName} from '../features/art-style';
 import {canSwat, createCat, createCatState, createSleepingCat, fightBack, goToBed, isOnItsOwn, knock, leap, listenKeys, readDirection, rouse, speedOf, stepLife} from '../features/cat-movement';
@@ -7,16 +8,17 @@ import type {Bed, Cat, Input} from '../features/cat-movement';
 import {createNeeds} from '../features/cat-needs';
 import {createCatCamera, createHomeCamera, dragLook, easeGlance, followHeading, lookAt, pitchOf, steer} from '../features/cat-view';
 import type {CatShot, Look, Stage, Steering} from '../features/cat-view';
-import {createCuriosities} from '../features/curiosities';
-import type {Speaker, Visitor} from '../features/curiosities';
-import {createBoard, createDreams, NIGHT} from '../features/dreams';
+import {BALCONY_HANDLE, BALCONY_JOB, createCuriosities} from '../features/curiosities';
+import type {Cargo, Speaker, Visitor} from '../features/curiosities';
+import {createBoard, createDreams, createLull, NIGHT} from '../features/dreams';
 import type {DreamName, Wish} from '../features/dreams';
 import {createFishSoup} from '../features/fish-soup';
 import type {Cook} from '../features/fish-soup';
 import {createHud, createMischief, createSounds} from '../features/mischief';
 import type {Bite, Paw, Prankster, Target} from '../features/mischief';
-import {CHORE, createDesk, createOwner, createOwnerBody, createOwnerFigure, DESK_VIEW, inviteOf, isDoorHeld, isDressed, isOut, stepDesk, stepOwner, takeFish, TIDYING} from '../features/owner';
-import type {Errand, Job, Stroke} from '../features/owner';
+import {approach, CHORE, createDesk, createOwner, createOwnerBody, createOwnerFigure, DESK_VIEW, inviteOf, isDoorHeld, isDressed, isOut, OWNER_RADIUS, solidOf, stepDesk, stepOwner, takeFish, TIDYING} from '../features/owner';
+import type {Errand, Job, Lead, Stroke} from '../features/owner';
+import {createComputer, createCupboards, createNotes, createOwnerCamera, createPlay, createPranks, createTreats, createYoutube, pickStage} from '../features/owner-play';
 import {createDecor, createNewYear} from '../features/new-year';
 import {createSurprises} from '../features/surprises';
 import {actionOf, createPanel, createParty, lensOf} from '../features/together';
@@ -29,6 +31,8 @@ import type {Table} from './table';
 
 const NAMES: CatName[] = ['marusia', 'timka'];
 const other = (name: CatName): CatName => (name === 'marusia' ? 'timka' : 'marusia');
+/** Кім можна гуляць. */
+type Hero = CatName | 'owner';
 const forEachCat = <T>(create: (name: CatName) => T): Record<CatName, T> => ({marusia: create('marusia'), timka: create('timka')});
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
@@ -56,17 +60,26 @@ const withPeople = (list: readonly Obstacle[]) => [...list.map((o) => (o === BAL
 const CHOICE = 'cat';
 /** Кім гуляюць без сябра. Другі кот жыве сам. */
 let solo: CatName = localStorage.getItem(CHOICE) === 'marusia' ? 'marusia' : 'timka';
-// другі кот спачатку спіць
-const cats = forEachCat<Cat>((name) => (name === solo ? createCat(createCatState(0.1, 4, Math.PI + 0.55)) : createSleepingCat(createCatState(0, 0, 0), BEDS[name][0])));
+/** Гуляюць хазяйкай, а абодва каты жывуць самі. Удваіх гуляюць толькі катамі. */
+let isMistress = localStorage.getItem(CHOICE) === 'owner';
+// каты без гульца спачатку спяць
+const cats = forEachCat<Cat>((name) => (name === solo && !isMistress ? createCat(createCatState(0.1, 4, Math.PI + 0.55)) : createSleepingCat(createCatState(0, 0, 0), BEDS[name][0])));
 const models = forEachCat(createCatModel);
 for (const name of NAMES) scene.add(models[name].root);
 const hints = forEachCat((name) => document.querySelector(`#${name}`)!);
 
 /** Кот, якім гуляюць за гэтым кампутарам. */
 const mine = (): CatName => party.mine ?? solo;
+const hero = (): Hero => (isMistress ? 'owner' : mine());
+const picker = document.querySelector<HTMLElement>('#who')!;
+const choices = [...picker.querySelectorAll<HTMLButtonElement>('[data-hero]')];
 const showMine = () => {
-  document.body.dataset.mine = mine();
-  localStorage.setItem(CHOICE, solo);
+  document.body.dataset.mine = hero();
+  localStorage.setItem(CHOICE, isMistress ? 'owner' : solo);
+  for (const button of choices) button.setAttribute('aria-pressed', String(button.dataset.hero === hero()));
+  // удваіх катамі толькі мяняюцца
+  picker.hidden = party.isOpen;
+  tradeButton.hidden = !party.isOpen;
 };
 /** Гульня ўдваіх праз інтэрнэт: сябар дасылае клавішы, а атрымлівае карцінку свайго ката. */
 const party = createParty({
@@ -79,7 +92,10 @@ const party = createParty({
   onCenter: () => party.guest && Object.assign(looks[party.guest], {yaw: 0, pitch: 0}),
   onView: () => (guestView = guestView === 'eyes' ? 'behind' : 'eyes'),
   onChange: () => {
-    if (party.mine) solo = party.mine;
+    if (party.mine) {
+      if (isMistress) dismiss();
+      solo = party.mine;
+    }
     for (const name of [party.mine, party.guest]) if (name) wakeUp(name);
     showMine();
     dragged = null;
@@ -140,11 +156,55 @@ const dizzy = forEachCat(() => 0);
 let desk = createDesk();
 /** Ката гладзіць хазяйка ці кур'ер. */
 const isPetted = (name: CatName) => owner.pet === name || curiosities.pet === name || dizzy[name] > 0;
-/** Месцы, дзе кот можа легчы: ложак, канапа і апошняе, куды яго цягне зараз: міска, латок або месца каля хазяйкі. */
-const bedsOf = (name: CatName): readonly Bed[] => {
-  const invite = needs.placeOf(name) ?? inviteOf(name, owner);
-  return invite ? [...BEDS[name], invite] : BEDS[name];
+/** Гуляюць хазяйкай: што яна робіць па загадзе, тэлявізар, шафы, пачастункі, нататкі і кампутар. */
+const SHOWS = ['Зноў экстрасэнсы?!', 'Ды што ж такое…', 'YouTube, ну калі ласка!', 'Добра, гляджу экстрасэнсаў'];
+const youtube = createYoutube({onShow: (count) => speak('owner', SHOWS[(count - 1) % SHOWS.length])});
+const play = createPlay({onNextVideo: youtube.next});
+const treats = createTreats({hit: sounds.hit, say: speak, onEat: (name) => needs.feed(name)});
+/** Нерухомае ў кватэры з улікам дзвярэй і скрынак. */
+let ground: readonly Obstacle[] = OBSTACLES;
+/** Адкуль глядзець на катоў каля талерак, пакуль гулец не пайшоў далей. */
+let feast: Stage | null = null;
+/** «Кушать!»: каты бягуць, а яна ставіць талеркі. */
+const feedCats = (treat: Parameters<typeof treats.call>[0]) => {
+  const {position, heading} = owner;
+  speak('owner', 'Кушать!');
+  const at = treats.call(treat, owner, NAMES.map((name) => ({name, ...cats[name].motion.position})), ground, WALK_AREA);
+  if (!at || !isMistress) return;
+  feast = pickStage({...at, y: 0.35}, Math.atan2(at.x - position.x, at.z - position.z), cameraObstacles, HEIGHT);
+  play.follow({kind: 'chore', chore: {id: 'serve', at, isCare: true, stand: position, heading: Math.hypot(at.x - position.x, at.z - position.z) > 0.1 ? Math.atan2(at.x - position.x, at.z - position.z) : heading}});
 };
+const cupboards = createCupboards({doors: apartment.cupboards, hit: sounds.hit, onFind: (find, id) => {
+  if (!find) return speak('owner', 'Тут ужо пуста');
+  if (find !== 'mouse') return feedCats(find);
+  const {x, y, z} = shelfSpot(CUPBOARDS[id]);
+  const {heading} = CUPBOARDS[id];
+  newYear.addToy({x: x - Math.sin(heading) * 0.35, y, z: z - Math.cos(heading) * 0.35}, {x: -Math.sin(heading) * 0.9, y: 0.6, z: -Math.cos(heading) * 0.9});
+  speak('owner', 'Мышка! Лавіце, каты!');
+}});
+const UNPACKED: Record<Exclude<Cargo, 'food'>, string> = {toys: 'Цацкі для катоў!', mint: 'Каціная мята!', pizza: 'Піца! Толькі не каты…'};
+const unpack = () => {
+  const cargo = curiosities.parcels.unpack();
+  if (cargo === 'food') feedCats('fish');
+  else if (cargo) speak('owner', UNPACKED[cargo]);
+};
+const pranks = createPranks();
+/** Устае з-за кампутара ці адыходзіць ад нататак. */
+const leaveSeat = () => play.give(null);
+const notes = createNotes({store: localStorage, onClose: leaveSeat});
+const computer = createComputer({store: localStorage, onOrder: curiosities.order, onSent: () => speak('owner', 'Справаздачу здала!'), onClose: leaveSeat});
+scene.add(cupboards.object, treats.object, notes.object);
+/** Месцы, дзе кот можа легчы: ложак, канапа і апошняе, куды яго цягне зараз. */
+const bedsOf = (name: CatName): readonly Bed[] => {
+  const {bed} = callOf(name);
+  return bed ? [...BEDS[name], bed] : BEDS[name];
+};
+/** Куды ката цягне зараз: да талеркі, да міскі ці ў латок, да хазяйкі або нашкодзіць. */
+type Call = {kind: 'treat' | 'need' | 'owner' | 'prank'; bed: Bed} | {kind: null; bed: null};
+function callOf(name: CatName): Call {
+  for (const [kind, bed] of [['treat', treats.placeOf(name)], ['need', needs.placeOf(name)], ['owner', inviteOf(name, owner)], ['prank', pranks.placeOf(name)]] as const) if (bed) return {kind, bed};
+  return {kind: null, bed: null};
+}
 /** Кот уладкаваўся там, куды яго клікалі. */
 const isInvited = (name: CatName) => {
   const {life, motion: {position}} = cats[name];
@@ -152,25 +212,29 @@ const isInvited = (name: CatName) => {
   return bed?.isInvite === true && Math.hypot(bed.place.x - position.x, bed.place.z - position.z) < 0.3;
 };
 /** Кот каля міскі ці ў латку. */
-const isAtNeed = (name: CatName) => needs.placeOf(name) !== null && isInvited(name);
+const isAtNeed = (name: CatName) => callOf(name).kind === 'need' && isInvited(name);
 /** Кот уладкаваўся каля хазяйкі. */
-const isGuest = (name: CatName) => needs.placeOf(name) === null && isInvited(name);
+const isGuest = (name: CatName) => callOf(name).kind === 'owner' && isInvited(name);
 
 // каструля нізкая: камера глядзіць паверх яе
 const cameraObstacles = withPeople(OBSTACLES.filter((o) => o.kind !== 'circle' || o.x !== POT.x));
 const steering = forEachCat<Steering>((name) => ({yaw: cats[name].motion.heading, spin: 0}));
-const looks = forEachCat<Look>(() => ({yaw: 0, pitch: 0}));
+const looks: Record<Hero, Look> = {...forEachCat<Look>(() => ({yaw: 0, pitch: 0})), owner: {yaw: 0, pitch: 0}};
 const cameras = forEachCat(() => createCatCamera(cameraObstacles, HEIGHT, {kind: 'circle', ...TREE, radius: 0.62}));
 const homeCamera = createHomeCamera(HOME, HEIGHT);
+// сама сабе яна камеру не засланяе
+const ownerCamera = createOwnerCamera(cameraObstacles.filter((o) => o !== ownerBody), HEIGHT);
+let ownerSteering: Steering = {yaw: owner.heading, spin: 0};
 
-/** eyes — вачыма ката, behind — ката відаць цалкам, home — уся кватэра зверху. */
+/** eyes — вачыма таго, кім гуляюць, behind — яго відаць цалкам, home — уся кватэра зверху. */
 type View = 'eyes' | 'behind' | 'home';
-const VIEWS: Record<View, {next: View; label: string}> = {
-  eyes: {next: 'behind', label: 'Вачыма ката'},
-  behind: {next: 'home', label: 'Ззаду ката'},
-  home: {next: 'eyes', label: 'Уся кватэра'},
+const VIEWS: Record<View, {next: View; label: string; owner: string}> = {
+  eyes: {next: 'behind', label: 'Вачыма ката', owner: 'Вачыма хазяйкі'},
+  behind: {next: 'home', label: 'Ззаду ката', owner: 'Ззаду хазяйкі'},
+  home: {next: 'eyes', label: 'Уся кватэра', owner: 'Уся кватэра'},
 };
-let view: View = 'eyes';
+/** Хазяйку спачатку паказваем цалкам, а катом глядзім яго вачыма. */
+let view: View = isMistress ? 'behind' : 'eyes';
 let guestView: 'eyes' | 'behind' = 'eyes';
 /** Адкуль глядзіць гэты кот: у кожнага гульца свая камера. */
 const viewFor = (name: CatName): View => (name === party.guest ? guestView : view);
@@ -178,11 +242,11 @@ let zoom = 1;
 const resetLook = () => {
   zoom = 1;
   homeCamera.reset();
-  for (const name of NAMES) Object.assign(looks[name], {yaw: 0, pitch: 0});
+  for (const look of Object.values(looks)) Object.assign(look, {yaw: 0, pitch: 0});
 };
 const cameraButton = document.querySelector<HTMLButtonElement>('#camera')!;
 const showLabel = () => {
-  cameraButton.textContent = `${VIEWS[VIEWS[view].next].label} (C)`;
+  cameraButton.textContent = `${VIEWS[VIEWS[view].next][isMistress ? 'owner' : 'label']} (C)`;
   // курсор-далонь толькі там, дзе мышшу круцяць кватэру
   document.body.dataset.view = view;
 };
@@ -216,16 +280,35 @@ function wakeUp(name: CatName) {
   if (isOnItsOwn(cat) && cat.life.kind !== 'hop' && !isInvited(name)) cats[name] = {...cat, motion: {...cat.motion, activity: cat.life.kind === 'asleep' ? 'sit' : 'stand'}, life: {kind: 'awake', idle: 0, fall: null}};
   steering[name] = {yaw: cats[name].motion.heading, spin: 0};
 }
-/** Удваіх каты мяняюцца гульцамі, а без сябра гулец бярэ другога ката і будзіць яго. */
-const switchCat = () => {
-  if (party.isOpen) return party.swap();
-  solo = other(solo);
-  wakeUp(solo);
+/** Хазяйка зноў жыве сама. */
+function dismiss() {
+  isMistress = false;
+  play.reset();
+  view = 'eyes';
+  showLabel();
+}
+/** Без сябра гулец бярэ любога: ката будзіць, а хазяйку кліча са шпацыру. */
+const choose = (next: Hero) => {
+  if (party.isOpen || dreams.now || next === hero()) return;
+  if (next === 'owner') {
+    isMistress = true;
+    ownerSteering = {yaw: owner.heading, spin: 0};
+    if (owner.walk.stage === 'out' || owner.walk.stage === 'away') owner = {...owner, walk: {...owner.walk, stage: 'back', time: 0}};
+    view = 'behind';
+  } else {
+    if (isMistress) dismiss();
+    solo = next;
+    wakeUp(solo);
+  }
   dragged = null;
+  resetLook();
+  showLabel();
   showMine();
 };
+for (const button of choices) button.addEventListener('click', () => { choose(button.dataset.hero as Hero); button.blur(); });
+// удваіх каты мяняюцца гульцамі
 const tradeButton = document.querySelector<HTMLButtonElement>('#trade')!;
-tradeButton.addEventListener('click', () => { switchCat(); tradeButton.blur(); });
+tradeButton.addEventListener('click', () => { party.swap(); tradeButton.blur(); });
 showMine();
 
 const tidyButton = document.querySelector<HTMLButtonElement>('#tidy')!;
@@ -237,6 +320,10 @@ const tidy = () => {
   newYear.tidy();
   surprises.tidy();
   dreams.tidy();
+  play.reset();
+  treats.clear();
+  cupboards.tidy();
+  pranks.reset();
   soups = 0;
   owner = {...owner, dish: null, chore: null, worked: 0, isRaging: false};
 };
@@ -266,10 +353,12 @@ const pressed = listenKeys((code) => {
   if (code === 'KeyR') tidy();
   const action = actionOf(code);
   if (!action) return;
-  press(mine(), action);
+  if (!isMistress) press(mine(), action);
+  else if (action === 'rightPaw') play.press('right');
+  else if (action === 'leftPaw') play.press('left');
 });
 /** Куды кіруе гулец гэтага ката. */
-const readKeys = (name: CatName) => readDirection(name === mine() ? pressed : party.pressed);
+const readKeys = (name: CatName) => (isMistress ? {x: 0, z: 0} : readDirection(name === mine() ? pressed : party.pressed));
 const isSteered = (name: CatName) => {
   const {x, z} = readKeys(name);
   return x !== 0 || z !== 0;
@@ -287,6 +376,21 @@ const readSteps = (name: CatName) => {
   const steered = steer(steering[name], keys, life.kind === 'awake', life.kind === 'hop' && life.then === 'awake' ? life.turn : heading, STEP);
   steering[name] = steered.steering;
   return {direction: steered.direction, face: steered.face};
+};
+/** Куды гулец вядзе хазяйку. */
+const readLead = (): Lead => {
+  const keys = readDirection(pressed);
+  if (keys.x !== 0 || keys.z !== 0) {
+    feast = null;
+    if (!dragged) for (const key of ['yaw', 'pitch'] as const) looks.owner[key] *= Math.exp(-STEP * 4);
+  }
+  if (view === 'home') {
+    ownerSteering = followHeading(ownerSteering, owner.heading, STEP);
+    return play.lead(homeCamera.toWorld(keys), undefined);
+  }
+  const steered = steer(ownerSteering, keys, play.isFree && owner.seat === 0 && owner.walk.stage === 'home', owner.heading, STEP);
+  ownerSteering = steered.steering;
+  return play.lead(steered.direction, steered.face);
 };
 const toPrankster = (name: CatName, {motion, height, life, grudge} = cats[name]): Prankster => ({
   name,  position: motion.position, heading: motion.heading, height, speed: speedOf(motion) * 1.4,
@@ -436,10 +540,10 @@ const stepNeeds = () => {
   const done = needs.step(STEP, NAMES.map((name) => {
     const {motion: {position, heading}, height, life, grudge} = cats[name];
     const isLeaving = (life.kind === 'going' || life.kind === 'hop') && isOnItsOwn(cats[name]) && life.bed === BEDS[name].length;
-    const isNeeding = needs.placeOf(name) !== null;
+    const isNeeding = callOf(name).kind === 'need';
     return {
       name, position, heading, height, isAwake: !isOnItsOwn(cats[name]), isThere: isAtNeed(name), isComing: isNeeding && isLeaving,
-      isBusy: isGuest(name) || (!isNeeding && isLeaving) || grudge > 0 || isPetted(name) || mischief.chewOf(name) !== null || (name === 'timka' && (owner.call !== null || owner.visit !== null)),
+      isBusy: (!isNeeding && (isInvited(name) || isLeaving)) || grudge > 0 || isPetted(name) || mischief.chewOf(name) !== null || (name === 'timka' && (owner.call !== null || owner.visit !== null)),
     };
   }));
   for (const {name, wasAwake} of done) {
@@ -452,25 +556,29 @@ const stepNeeds = () => {
     if (curiosities.isLidOpen && life.kind === 'awake' && curiosities.isPerched(name) && position.x > PERCH.x + 0.06) cats[name] = leap(cats[name], PERCH, PERCH.heading);
   }
 };
-const DOING: Record<Errand, string> = {work: 'працуе', table: 'накрывае на стол', meal: 'есць', tv: 'глядзіць тэлявізар', door: 'сустракае госця', sink: 'закрывае кран', cook: 'варыць уху', walk: 'збіраецца на шпацыр', chore: 'прыбірае'};
+const DOING: Record<Errand, string> = {work: 'працуе', table: 'накрывае на стол', meal: 'есць', tv: 'глядзіць тэлявізар', door: 'сустракае госця', sink: 'закрывае кран', cook: 'варыць уху', walk: 'збіраецца на шпацыр', chore: 'прыбірае', notes: 'чытае нататкі', free: 'ходзіць па кватэры'};
 /** Хатнія справы па першым слове id. */
-const CHORES: Record<string, {does: string; says: string}> = {food: {does: 'насыпае корм', says: 'Зараз насыплю корму'}, water: {does: 'мяняе ваду', says: 'Памяняю вадзічку'}, litter: {does: 'чысціць латок', says: 'Пачышчу латок'}, floor: {does: 'выцірае падлогу', says: 'Ой, хто гэта зрабіў?!'}, mess: {does: 'прыбірае за катамі', says: ''}};
+const CHORES: Record<string, {does: string; says: string}> = {food: {does: 'насыпае корм', says: 'Зараз насыплю корму'}, water: {does: 'мяняе ваду', says: 'Памяняю вадзічку'}, litter: {does: 'чысціць латок', says: 'Пачышчу латок'}, floor: {does: 'выцірае падлогу', says: 'Ой, хто гэта зрабіў?!'}, mess: {does: 'прыбірае за катамі', says: 'Зараз прыбяру'}, door: {does: 'зачыняе балкон', says: 'Холадна ж!'}, open: {does: 'шукае нешта ў шафе', says: 'Што тут у нас?'}, serve: {does: 'корміць катоў', says: ''}};
 const choreOf = (id: string) => CHORES[id.split(':')[0]];
-const nameDoing = () => (isOut(owner.walk) ? 'на шпацыры' : owner.mess !== null ? (owner.mess < TIDYING.scold ? 'сварыцца за рэчы на стале' : 'збірае рэчы са стала') : owner.walk.stage === 'undress' ? 'вярнулася дадому' : owner.errand === 'chore' && owner.chore ? choreOf(owner.chore.id).does : DOING[owner.errand]);
+const nameDoing = () => (isOut(owner.walk) ? 'на шпацыры' : owner.mess !== null ? (owner.mess < TIDYING.scold ? 'сварыцца за рэчы на стале' : 'збірае рэчы са стала') : owner.walk.stage === 'undress' ? 'вярнулася дадому' : owner.errand === 'chore' && owner.chore ? choreOf(owner.chore.id).does : youtube.stage === 'title' || youtube.stage === 'show' ? 'глядзіць экстрасэнсаў' : DOING[owner.errand]);
 /** Столькі метраў вакол сябе яна прыбірае за адзін раз. */
 const SWEEP = 1.1;
 const messJob = (at: Point): Job => ({id: `mess:${at.x.toFixed(1)}:${at.z.toFixed(1)}`, at, isCare: false});
 const listJobs = (): Job[] => {
   const {litter} = newYear;
-  return [...needs.jobs, ...mischief.messes.map(messJob), ...(litter ? [messJob(litter)] : [])];
+  return [...(curiosities.job ? [curiosities.job] : []), ...needs.jobs, ...mischief.messes.map(messJob), ...(litter ? [messJob(litter)] : [])];
 };
 /** Яна пачала або зрабіла хатнюю справу. */
 const followChore = (before: typeof owner) => {
   const {chore, worked, isRaging} = owner;
   if (isRaging && !before.isRaging) speak('owner', 'Ну ўсё! Што вы тут нарабілі?!');
-  else if (chore && chore !== before.chore && !isRaging) speak('owner', choreOf(chore.id).says);
+  else if (chore && chore !== before.chore && !isRaging && choreOf(chore.id).says) speak('owner', choreOf(chore.id).says);
   else if (before.isRaging && !isRaging && !isOut(owner.walk)) speak('owner', 'Фух, чыста');
   if (!chore || chore !== before.chore || worked < CHORE.done || before.worked >= CHORE.done) return;
+  // шафу яна ўжо адчыніла, там сваё
+  if (chore.id.startsWith('open')) return;
+  if (chore.id === 'serve') return treats.serve();
+  if (chore.id === BALCONY_JOB) return curiosities.closeBalcony();
   needs.finish(chore.id);
   if (!chore.id.startsWith('mess')) sounds.hit(chore.id === 'food' ? 'crunch' : chore.id === 'water' ? 'lap' : chore.id.startsWith('litter') ? 'scratch' : 'cloth', 1.5);
   else {
@@ -478,7 +586,52 @@ const followChore = (before: typeof owner) => {
     newYear.sweep(chore.at, SWEEP);
   }
   // прыбірае і супакойваецца
-  if (isRaging) mischief.soothe(3);
+  if (isRaging || isMistress) mischief.soothe(3);
+};
+const wakeAt = (name: CatName) => (cats[name] = {...cats[name], motion: {...cats[name].motion, activity: 'stand'}, life: {kind: 'awake', idle: 0, fall: null}});
+/** Каты бягуць да талерак, ядуць і зноў вольныя. */
+const stepTreats = () => {
+  for (const name of treats.takeCalls()) cats[name] = goToBed({...cats[name], grudge: 0}, bedsOf(name));
+  // гулец пайшоў, не паставіўшы талерак: яны ўсё роўна стаяць
+  if (treats.isOn && !play.isDue('serve')) treats.serve();
+  for (const name of treats.step(STEP, NAMES.filter((cat) => callOf(cat).kind === 'treat' && isInvited(cat)))) wakeAt(name);
+};
+/** Пакуль гуляюць хазяйкай, каты самі знаходзяць, што скінуць. */
+const stepPranks = () => {
+  const {starts, swipes, ends} = pranks.step(STEP, NAMES.map((name) => {
+    const {kind} = callOf(name);
+    const isAsleep = cats[name].life.kind === 'asleep';
+    return {name, isFree: kind === null && (isAsleep || cats[name].life.kind === 'awake') && cats[name].grudge <= 0 && !isPetted(name), isThere: kind === 'prank' && isInvited(name)};
+  }), isMistress && owner.walk.stage === 'home');
+  if (starts) cats[starts] = goToBed(cats[starts], bedsOf(starts));
+  if (ends && cats[ends].life.kind === 'asleep') wakeAt(ends);
+  if (!swipes || swings[swipes]) return;
+  const cat = {...toPrankster(swipes), canReach: true, isAsleep: false};
+  const {left, right} = mischief.targetsOf(cat, toPrankster(other(swipes)), curiosities.balconyOf(swipes));
+  const paw = right ? 'right' : 'left';
+  const target = right ?? left;
+  if (target && target.kind !== 'friend') swing(swipes, paw, target);
+};
+/** Што рабіла хазяйка, якую вядзе гулец. */
+const stepPlay = () => {
+  youtube.step(STEP, isMistress && owner.place === 'tv' && owner.errand === 'tv' && owner.seat === 1);
+  cupboards.step(STEP, owner);
+  if (!isMistress) return;
+  play.step({
+    owner, cats: NAMES.map((name) => ({name, ...cats[name].motion.position, y: cats[name].height})), jobs: listJobs(), summons: curiosities.summons,
+    parcel: curiosities.parcel && {at: curiosities.parcel, open: unpack},
+    plan: (job) => {
+      const stand = job.spot ?? approach(job.at, owner.position, OWNER_RADIUS, solidOf(ground), WALK_AREA);
+      return stand && {...job, isCare: true, stand, heading: Math.atan2(job.at.x - stand.x, job.at.z - stand.z)};
+    },
+  }, ground);
+};
+/** Вокны нататак і кампутара адкрытыя, пакуль яна каля іх. */
+const showDesk = (dt: number) => {
+  const isHere = isMistress && owner.place === owner.errand && owner.speed === 0;
+  notes.setOpen(isHere && owner.place === 'notes');
+  computer.setOpen(isHere && owner.place === 'work' && owner.seat === 1);
+  computer.step(dt, desk.on !== null);
 };
 /** Рыбка трапляе ад ката да хазяйкі, а потым у каструлю. */
 const cookOf = (): Cook => ({position: owner.position, canTake: !isOut(owner.walk), isAtStove: owner.place === 'cook' && owner.errand === 'cook'});
@@ -525,12 +678,8 @@ const isLocked = (name: CatName) => isGuest(name) && (bedsOf(name)[BEDS[name].le
 const REFUSE_PAUSE = 4;
 let sinceRefusal = REFUSE_PAUSE;
 
-/** Абодва каты спяць, а хазяйкі няма: праз DOZE секунд пачынаецца сон. Калі адзін кот затрымаўся, другі чакае яго не даўжэй за WAIT. */
-const DOZE = 2;
-const WAIT = 14;
-let dozing = 0;
-/** Колькі секунд каты ідуць спаць па клавішы. null — не клікалі. */
-let drowsy: number | null = null;
+/** Каты засынаюць, а хазяйкі няма: хутка пачнецца сон. */
+const lull = createLull();
 /** Колькі яшчэ секунд пісаць, што было ў сне. */
 let memory = {text: '', left: 0};
 const sleepButton = document.querySelector<HTMLButtonElement>('#sleep')!;
@@ -538,13 +687,12 @@ const canDream = () => owner.walk.stage === 'away' && !dreams.now;
 const switchSleep = () => {
   if (dreams.now) return dreams.wake();
   if (!canDream()) return;
-  drowsy = 0;
+  lull.call();
   for (const name of NAMES) if (!isOnItsOwn(cats[name])) cats[name] = goToBed(cats[name], BEDS[name]);
 };
 sleepButton.addEventListener('click', () => { switchSleep(); sleepButton.blur(); });
 const startDream = (name?: DreamName) => {
-  drowsy = null;
-  dozing = 0;
+  lull.reset();
   dragged = null;
   sounds.purr(false);
   sounds.stream(false);
@@ -552,17 +700,11 @@ const startDream = (name?: DreamName) => {
 };
 const stepSleep = () => {
   memory.left = Math.max(0, memory.left - STEP);
-  if (!canDream()) {
-    drowsy = null;
-    dozing = 0;
-    return;
-  }
-  if (drowsy !== null) drowsy += STEP;
-  const asleep = NAMES.filter((name) => cats[name].life.kind === 'asleep' && !isAtNeed(name)).length;
-  // паклікалі спаць, але зноў пабеглі гуляць
-  if (NAMES.some(isSteered)) drowsy = null;
-  dozing = asleep === 2 || (asleep === 1 && drowsy !== null && drowsy > WAIT) ? dozing + STEP : 0;
-  if (dozing > DOZE) startDream();
+  if (!canDream()) return lull.reset();
+  const asleep = NAMES.filter((name) => cats[name].life.kind === 'asleep' && !isAtNeed(name));
+  // гулец ужо спіць: другі кот таксама ідзе на ложак і сну не перашкаджае
+  if (!lull.isCalled && (party.guest ? NAMES : [mine()]).every((name) => asleep.includes(name))) switchSleep();
+  if (lull.step(STEP, asleep.length, NAMES.some(isSteered))) startDream();
 };
 const DREAMT: Record<DreamName, string> = {wawel: 'У сне злоўлена мышак', space: 'У сне злоўлена прышэльцаў', warsaw: 'У сне злоўлена дзікоў'};
 /** Адзін крок сну. Кватэра ў гэты час стаіць нерухома. */
@@ -598,14 +740,15 @@ const simulate = () => {
     dizzy[name] = Math.max(0, dizzy[name] - STEP);
     lingers[name] = Math.max(0, lingers[name] - STEP);
     riding[name] = mischief.isRiding(toPrankster(name)) && !isBusy ? riding[name] + STEP : 0;
-    const isSettling = riding[name] > SETTLE && cats[name].motion.activity === 'stand';
+    // хто ідзе спаць, той злазіць з хусткі, а не сядае на ёй зноў
+    const isSettling = riding[name] > SETTLE && cats[name].life.kind === 'awake' && cats[name].motion.activity === 'stand';
     const steps = readSteps(name);
     const played = {...steps, face: bulb ?? steps.face, act: (acts.has(name) && !paw) || isSettling, jump: jumps.has(name), paw};
     const isPlayed = paw || played.act || played.jump || isSteered(name);
     const input: Input = (isPlayed ? null : readTemper(name)) ?? played;
     // злы кот круціцца сам, і яго камера за ім
     if (input.isInstinct) steering[name] = {yaw: cats[name].motion.heading, spin: 0};
-    cats[name] = stepLife(cats[name], input, STEP, {obstacles, area: WALK_AREA, beds: bedsOf(name)}, cats[other(name)]);
+    cats[name] = stepLife(cats[name], input, STEP, {obstacles, area: WALK_AREA, beds: bedsOf(name), fences: needs.fencesFor(name, cats[name].motion.position)}, cats[other(name)]);
     const {position, velocity} = cats[name].motion;
     // пралез пад ёлкай — ёлка хістаецца
     if (cats[name].height < 0.3 && Math.hypot(position.x - TREE.x, position.z - TREE.z) < 0.55) apartment.tree.push(velocity.x * 0.035, velocity.z * 0.035);
@@ -626,6 +769,8 @@ const simulate = () => {
   mischief.step(STEP, [marusia, timka], mouths);
   stepCuriosities([marusia, timka]);
   stepNeeds();
+  stepTreats();
+  stepPranks();
   stepSoup([marusia, timka]);
   newYear.step(STEP, [marusia, timka], mouths);
   surprises.step(STEP, [marusia, timka], isDay, !isOut(owner.walk));
@@ -650,7 +795,7 @@ const simulate = () => {
   const before = owner;
   const {walk, mess} = owner;
   const hasFallen = stepFallen();
-  owner = stepOwner(owner, {jobs: listJobs(), hasFallen, isDeskMessy: mischief.isDeskMessy, door: apartment.doors.entrance.share, isKeyboardTaken: desk.on !== null || !keyboard, cats: NAMES.map((name) => ({name, ...cats[name].motion.position, y: cats[name].height, isStill: isStill(name) && curiosities.pet !== name, isGuest: isGuest(name), isIdle: isOnItsOwn(cats[name])})), anger: mischief.mood.anger, isEvening: !isDay, summons: curiosities.summons, obstacles: fixed, area: WALK_AREA}, STEP);
+  owner = stepOwner(owner, {jobs: listJobs(), hasFallen, isDeskMessy: mischief.isDeskMessy, door: apartment.doors.entrance.share, isKeyboardTaken: desk.on !== null || !keyboard, cats: NAMES.map((name) => ({name, ...cats[name].motion.position, y: cats[name].height, isStill: isStill(name) && curiosities.pet !== name, isGuest: isGuest(name), isIdle: isOnItsOwn(cats[name])})), anger: mischief.mood.anger, isEvening: !isDay, summons: curiosities.summons, lead: isMistress ? readLead() : undefined, obstacles: fixed, area: WALK_AREA}, STEP);
   if ((mess ?? 0) <= TIDYING.lift && (owner.mess ?? 0) > TIDYING.lift) mischief.tidyDesk();
   if (wasCooking && owner.dish?.stage === 'eat') {
     soups++;
@@ -658,8 +803,10 @@ const simulate = () => {
   }
   greet(walk);
   followChore(before);
+  ground = newYear.withOpenBox(fixed);
+  stepPlay();
   stepSleep();
-  obstacles = ownerObstacles(owner, newYear.withOpenBox(fixed), curiosities.guest, [...curiosities.blocks, ...newYear.blocks]);
+  obstacles = ownerObstacles(owner, ground, curiosities.guest, [...curiosities.blocks, ...newYear.blocks]);
   Object.assign(ownerBody, owner.position);
   // Цімка сядзіць побач і мяўкае, пакуль яна не возьме шчотку
   if (owner.waited > 0 && !owner.isBrushing) {
@@ -684,6 +831,7 @@ const resize = () => {
   renderer.setSize(innerWidth, innerHeight, false);
   pipeline.setSize(innerWidth, innerHeight);
   homeCamera.setAspect(innerWidth / innerHeight);
+  ownerCamera.setAspect(innerWidth / innerHeight);
   for (const name of NAMES) cameras[name].setAspect(name === party.guest ? party.aspect : innerWidth / innerHeight);
 };
 const quality = createQuality(devicePixelRatio, (ratio) => {
@@ -695,14 +843,14 @@ document.addEventListener('visibilitychange', quality.reset);
 const fullScreen = () => ({x: 0, y: 0, width: innerWidth, height: innerHeight});
 
 // мыш: агледзецца вакол, не паварочваючы ката; зверху — павярнуць кватэру
-let dragged: CatName | null = null;
-const turnLook = (name: CatName, x: number, y: number) => {
+let dragged: Hero | null = null;
+const turnLook = (name: Hero, x: number, y: number) => {
   Object.assign(looks[name], dragLook(looks[name], x, y));
 };
 canvas.addEventListener('pointerdown', (event) => {
   if (!event.isPrimary || dreams.now) return;
   canvas.setPointerCapture(event.pointerId);
-  dragged = mine();
+  dragged = hero();
 });
 canvas.addEventListener('lostpointercapture', () => (dragged = null));
 canvas.addEventListener('pointermove', ({movementX, movementY}) => {
@@ -798,6 +946,31 @@ const poseCat = (name: CatName, dt: number) => {
   if (status && line.textContent !== status) line.textContent = status;
 };
 
+/** Экран тэлявізара зблізку і з канапы. */
+const TV_VIEWS = {eyes: {at: {x: -2.6, y: 1.28, z: 1.5}, angle: -Math.PI / 2, pitch: 0, distance: 1.15}, behind: {at: {x: -2.1, y: 1.16, z: 1.62}, angle: -Math.PI / 2 + 0.12, pitch: 0.1, distance: 1.95}} as const satisfies Record<string, Stage>;
+/** Ніжняя шафка пад стальніцай: стоячы паліцы не відаць, таму камера апускаецца збоку. */
+const COUNTER_VIEW: Stage = {at: {x: 1.93, y: 0.52, z: 1.19}, angle: Math.PI / 2 - 0.8, pitch: 0.3, distance: 0.5};
+/** Куды працягнутая рука каля шафы ці хатняй справы. null — яна нічога такога не робіць. */
+const workAt = (): Spot | null => {
+  const {errand, place, chore, speed} = owner;
+  if (errand !== 'chore' || place !== 'chore' || speed > 0 || !chore) return null;
+  return chore.id.startsWith('open:') ? shelfSpot(CUPBOARDS[chore.id.slice(5) as CupboardId]) : chore.id === BALCONY_JOB ? BALCONY_HANDLE : {...chore.at, y: 0.1};
+};
+const aimOwner = (dt: number) => {
+  figure.root.updateWorldMatrix(true, true);
+  figure.head.getWorldPosition(head);
+  const work = workAt();
+  const isOpening = work !== null && owner.chore!.id.startsWith('open:');
+  const shown = view === 'behind' && !isOpening ? 'behind' : 'eyes';
+  const cupboard = owner.chore?.id === 'open:counter' ? COUNTER_VIEW : null;
+  ownerCamera.aim({
+    root: figure.root.position, head, yaw: ownerSteering.yaw, look: looks.owner, zoom, view: shown,
+    // у шафу глядзім прама на паліцу
+    tilt: work && shown === 'eyes' ? Math.atan2(head.y - work.y, Math.hypot(work.x - head.x, work.z - head.z)) : undefined,
+    stage: youtube.stage ? TV_VIEWS[shown] : isOpening ? cupboard : treats.isOn ? feast : null,
+  }, dt);
+};
+
 for (const name of NAMES) {
   poseCat(name, 0);
   aimCamera(name, 10);
@@ -817,7 +990,7 @@ const poseOwner = (dt: number) => {
   figure.root.visible = owner.walk.stage !== 'away';
   figure.setOutdoor(isDressed(owner.walk));
   figure.setSeat(owner.seat);
-  apartment.television.setOn(owner.place === 'tv' && owner.seat === 1);
+  apartment.television.setOn(owner.place === 'tv' && owner.seat === 1, youtube.stage ? youtube.texture : null);
   apartment.monitor.show(owner.place !== 'work' || owner.seat < 1 ? 'off' : desk.on ? 'cat' : 'work');
   figure.setBrush(owner.isBrushing);
   figure.setFishSoup(owner.dish !== null);
@@ -840,16 +1013,24 @@ const poseOwner = (dt: number) => {
   } else if (owner.errand === 'chore' && owner.chore && owner.alert === 0 && owner.worked > 0.2 && owner.worked < CHORE.done + 0.4) {
     // нахіляецца, і рука ходзіць туды-сюды
     const {at, stand} = owner.chore;
-    const share = 0.42 / Math.max(0.42, Math.hypot(at.x - stand.x, at.z - stand.z));
+    const work = workAt();
+    const isOpening = owner.chore.id.startsWith('open:');
+    const share = (isOpening ? 0.62 : 0.42) / Math.max(isOpening ? 0.62 : 0.42, Math.hypot(at.x - stand.x, at.z - stand.z));
     const [x, z] = [stand.x + (at.x - stand.x) * share, stand.z + (at.z - stand.z) * share];
     const [dx, dz] = [Math.cos(owner.heading) * 0.09, -Math.sin(owner.heading) * 0.09];
-    figure.setPet({from: {x: x - dx, y: 0.15, z: z - dz}, to: {x: x + dx, y: 0.15, z: z + dz}});
+    const y = work && (isOpening || owner.chore.id === BALCONY_JOB) ? work.y + 0.06 : 0.15;
+    figure.setPet({from: {x: x - dx, y, z: z - dz}, to: {x: x + dx, y, z: z + dz}});
   } else figure.setPet(null);
   figure.update(dt, Math.max(owner.speed, owner.seat > 0 ? 0 : Math.min(0.35, turning * 0.14)));
 };
 const palm = new Vector3();
 const timer = new Timer();
 timer.connect(document);
+/** Справы хазяйкі ў тых жа подпісах, што і лапы. */
+const signsOf = ({left, right}: typeof play.deeds): Record<Paw, Target | null> => {
+  const [first, second] = [right, left].map((deed): Target | null => deed && {kind: 'extra', at: deed.at, radius: deed.radius, label: deed.label, act: () => null});
+  return {right: first, left: left === right ? first : second};
+};
 /** Подпіс каля рэчы для экрана сябра. */
 const signOf = (target: Target | Bite | null): Sign | null => target && {kind: target.kind === 'loose' ? 'extra' : target.kind, label: target.label, radius: target.radius, at: {x: target.at.x, y: target.kind === 'loose' ? target.at.y + target.item.body.height / 2 : target.at.y, z: target.at.z}};
 /** Экран сябра малюецца на тым жа палатне перад сваім і адразу капіюецца ў відэа. */
@@ -870,7 +1051,7 @@ const makeTable = (): Table => {
     busy: owner.pet ? (owner.isBrushing ? 'расчэсвае Цімку' : owner.pet === 'timka' ? 'гладзіць Цімку' : 'гладзіць Марусю') : owner.dish?.stage === 'eat' && owner.errand === 'meal' ? 'есць уху' : nameDoing(),
     festive: newYear.done,
     fun: {...curiosities.done, soups, beams: surprises.caught, mice: dreams.done.wawel, dragons: dreams.scares, aliens: dreams.done.space, boars: dreams.done.warsaw},
-    news: memory.left > 0 ? memory.text : canDream() ? 'Хазяйкі няма: можна заснуць і сасніць сон' : soup.isCarried ? (isOut(owner.walk) ? 'Хазяйка вернецца і забярэ рыбку' : 'Нясі рыбку хазяйцы') : curiosities.news || newYear.news || surprises.news,
+    news: memory.left > 0 ? memory.text : treats.isOn ? 'Каты бягуць есці' : canDream() ? 'Хазяйкі няма: можна заснуць і сасніць сон' : soup.isCarried ? (isOut(owner.walk) ? 'Хазяйка вернецца і забярэ рыбку' : 'Нясі рыбку хазяйцы') : curiosities.news || newYear.news || surprises.news || (isMistress ? 'У шафах схаваныя пачастункі для катоў' : ''),
     status: statuses,
     dream: now && {name: now.name, title: now.title, prey: now.prey, moves: now.moves, jump: now.jump, mouth: now.mouth, tip: now.tip, caught: now.caught, left: now.left}, haze: dreams.haze, night: NIGHT.last,
     sleep: sleepButton.hidden ? '' : sleepButton.textContent,
@@ -907,7 +1088,7 @@ const renderDream = (dt: number) => {
 const showSleep = () => {
   board.show(dreams.now, dreams.haze, NIGHT.last);
   sleepButton.hidden = !dreams.now && !canDream();
-  const label = dreams.now ? 'Прачнуцца (T)' : drowsy !== null ? 'Каты ідуць спаць…' : 'Заснуць і сасніць сон (T)';
+  const label = dreams.now ? 'Прачнуцца (T)' : lull.isCalled ? 'Каты ідуць спаць…' : 'Заснуць і сасніць сон (T)';
   if (sleepButton.textContent !== label) sleepButton.textContent = label;
 };
 let lag = 0;
@@ -929,22 +1110,30 @@ renderer.setAnimationLoop((now) => {
   decor.update(elapsed);
   homeCamera.aim();
   for (const name of NAMES) aimCamera(name, dt);
+  aimOwner(dt);
+  showDesk(dt);
   const screen = fullScreen();
-  const {camera} = view === 'home' ? homeCamera : cameras[mine()];
+  const {camera} = view === 'home' ? homeCamera : isMistress ? ownerCamera : cameras[mine()];
+  // уласную галаву знутры не малюем
+  const isInside = camera === ownerCamera.camera && ownerCamera.isEyes;
+  figure.head.visible = !isInside;
   const {busy, festive, fun, news} = makeTable();
   hud.showMood(mischief, busy);
   hud.showFestive(festive);
   hud.showFun(fun, news);
   const isCat = speaker === 'marusia' || speaker === 'timka';
   (isCat ? models[speaker as CatName].head : speaker === 'courier' ? curiosities.courierHead : figure.head).getWorldPosition(head).y += 0.2;
+  // яе ўласныя словы стаяць перад вачыма
+  if (isInside && speaker === 'owner') camera.getWorldDirection(head).add(camera.position).y += 0.2;
   if (party.guest) showGuest(dt, party.guest);
   hud.showSpeech(dt, head, camera, screen);
   for (const name of NAMES) {
     // пакуль кот жуе або ляціць на хустцы, подпісы не засланяюць карцінку
     const isShow = view !== 'home' && ['chew', 'show'].includes(shotOf(name));
-    const seer = name !== mine() || isShow ? null : camera;
+    const seer = isMistress || name !== mine() || isShow ? null : camera;
     hud.showPrompts(name, targets[name], seer, screen);
     hud.showBite(name, bites[name], seer, screen);
   }
+  if (isMistress) hud.showPrompts('marusia', signsOf(play.deeds), camera, screen);
   pipeline.render([{camera, ...screen}], innerHeight);
 });

@@ -1,7 +1,8 @@
 import {Group, Mesh, PointLight, TorusGeometry} from 'three';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {toon} from '../../art-style';
-import {around, BASIN, COUNTER_X, COUNTER_Z, FRIDGE, OVENS} from '../layout';
+import {carved} from '../cupboards';
+import {around, BASIN, COUNTER_X, COUNTER_Z, CUPBOARDS, FRIDGE, OVENS} from '../layout';
 import {box, createUpright, cylinder, glowing, slab, withoutInk} from '../parts';
 import {HEIGHT} from '../plan';
 import {addSkin} from '../shell';
@@ -29,21 +30,20 @@ export const createKitchen = ({walls}: Shell) => {
   const fridge = createUpright(FRIDGE);
   const [fx, fz] = [(FRIDGE.minX + FRIDGE.maxX) / 2, FRIDGE.minZ];
   fridge.object.add(
-    slab(FRIDGE, 0, HEIGHT, GREEN), box([0.6, 1.98, 0.02], [fx, 0.03, fz - 0.004], '#c4cacf', 0.01), box([0.6, 0.012, 0.024], [fx, 0.78, fz - 0.004], '#8d959b', 0.002),
-    box([0.02, 0.5, 0.03], [fx + 0.26, 0.9, fz - 0.03], '#8d959b'), box([0.62, 0.6, 0.012], [fx, 2.06, fz - 0.003], FRONT, 0.004),
+    ...carved(FRIDGE, 0, HEIGHT, CUPBOARDS.fridge, GREEN), box([0.6, 0.75, 0.02], [fx, 0.03, fz - 0.004], '#c4cacf', 0.01), box([0.02, 0.3, 0.03], [fx + 0.26, 0.42, fz - 0.03], '#8d959b'),
+    box([0.62, 0.6, 0.012], [fx, 2.06, fz - 0.003], FRONT, 0.004),
   );
-  // магніты і малюнак
-  for (const [dx, y, color] of [[-0.12, 1.5, '#d8343f'], [0.03, 1.56, '#f0d29a'], [-0.02, 1.4, '#3a7d5c']] as const) fridge.object.add(box([0.05, 0.05, 0.012], [fx + dx, y, fz - 0.018], color, 0.004));
 
   // ніжнія шафы літарай «Г» са стальніцай
   const side = {minX: COUNTER_X + 0.03, maxX: right, minZ: 0.69, maxZ: back};
   const short = {minX: FRIDGE.maxX, maxX: COUNTER_X + 0.05, minZ: COUNTER_Z + 0.03, maxZ: back};
   // пад мыйкай шафы ніжэйшыя, а ў стальніцы выразаная дзірка
   const under = BASIN.bottom - 0.02;
-  kitchen.add(slab(side, 0, under, GREEN), slab(short, 0, under, GREEN));
+  kitchen.add(...carved(side, 0, under, CUPBOARDS.counter, GREEN), slab(short, 0, under, GREEN));
   for (const r of [...around(side, BASIN), ...around({...short, maxX: side.minX}, BASIN)]) kitchen.add(slab(r, under, 0.86, GREEN, 0.001));
   for (const r of [...around({...side, minX: COUNTER_X}, BASIN), ...around({...short, minZ: COUNTER_Z, maxX: COUNTER_X}, BASIN)]) kitchen.add(slab(r, 0.86, TOP, '#e9dfd3', 0.001));
-  for (let i = 0; i < 3; i++) kitchen.add(box([0.016, 0.76, 0.5], [side.minX - 0.004, 0.06, 0.96 + i * 0.52], FRONT), box([0.02, 0.014, 0.3], [side.minX - 0.02, 0.78, 0.96 + i * 0.52], BRASS));
+  // сярэдняя дзверка адчыняецца, яна ў cupboards.ts
+  for (const i of [0, 2]) kitchen.add(box([0.016, 0.76, 0.5], [side.minX - 0.004, 0.06, 0.96 + i * 0.52], FRONT), box([0.02, 0.014, 0.3], [side.minX - 0.02, 0.78, 0.96 + i * 0.52], BRASS));
   for (let i = 0; i < 2; i++) kitchen.add(box([0.33, 0.76, 0.016], [1.53 + i * 0.36, 0.06, short.minZ - 0.004], FRONT), box([0.2, 0.014, 0.02], [1.53 + i * 0.36, 0.78, short.minZ - 0.02], BRASS));
   // пліта
   const hobX = 2.38;
@@ -70,7 +70,7 @@ export const createKitchen = ({walls}: Shell) => {
   addSkin(walls.kitchenOuter, 'minX', [0.69, back], terrazzo, [0.9, 1.5]);
   addSkin(walls.kitchenToilet, 'minZ', [FRIDGE.maxX, right], terrazzo, [0.9, 1.5]);
   const light = '#e4dacb';
-  walls.kitchenOuter.object.add(slab({minX: 2.37, maxX: right, minZ: 0.69, maxZ: back}, 1.5, HEIGHT, light));
+  walls.kitchenOuter.object.add(...carved({minX: 2.37, maxX: right, minZ: 0.69, maxZ: back}, 1.5, HEIGHT, CUPBOARDS.wall, light));
   walls.kitchenToilet.object.add(slab({minX: FRIDGE.maxX, maxX: 2.38, minZ: 2.544, maxZ: back}, 1.5, HEIGHT, light));
   for (let i = 1; i < 4; i++) walls.kitchenOuter.object.add(box([0.006, 1.16, 0.008], [2.368, 1.52, 0.69 + i * 0.52], '#a99d8e', 0.002));
   walls.kitchenOuter.object.add(box([0.006, 0.008, 2.1], [2.368, 2.14, 1.76], '#a99d8e', 0.002));

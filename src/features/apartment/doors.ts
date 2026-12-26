@@ -9,7 +9,7 @@ const BLACK = '#26252b';
 
 export type Hinge = {object: Group; setOpen: (isOpen: boolean) => void; /** 0 — зачынена, 1 — адчынена. */ readonly share: number; update: (dt: number) => void};
 /** Палатно на завесах: плаўна паварочваецца паміж дзвюма позамі. */
-const createHinge = (leaf: Group, [x, y, z]: readonly [number, number, number], axis: 'y' | 'z', angle: number, speed: number): Hinge => {
+export const createHinge = (leaf: Group, [x, y, z]: readonly [number, number, number], axis: 'y' | 'z', angle: number, speed: number): Hinge => {
   const object = new Group();
   object.position.set(x, y, z);
   object.add(leaf);

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {pushOut} from '../../shared/collision';
-import {BOWLS, LITTERS, OBSTACLES, WALK_AREA} from '../apartment';
+import {BOWLS, LITTERS, OBSTACLES, OPEN_OBSTACLES, WALK_AREA} from '../apartment';
 import {FLOOR_SPOTS} from '../cat-needs/floor';
 import {approach, CHORE, RAGE} from './chores';
 import type {Job} from './chores';
@@ -37,6 +37,10 @@ describe('хатнія справы хазяйкі', () => {
       expect(stand).not.toBeNull();
       expect(solid.every((o) => pushOut(stand, 0.16, o) === stand)).toBe(true);
     }
+  });
+  it('балкон зачыняе адразу, не чакаючы паўзы: ідзе туды проста з-за кампутара', () => {
+    const {done} = live(createOwner(), {jobs: [job('door:balcony', 1.9, 0.74, {isUrgent: true})], obstacles: OPEN_OBSTACLES}, CHORE.pause - 10);
+    expect(done).toEqual(['door:balcony']);
   });
   it('устае з-за кампутара, робіць справы па адной і вяртаецца працаваць', () => {
     const start = createOwner();

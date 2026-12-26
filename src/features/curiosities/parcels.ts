@@ -129,7 +129,7 @@ export const createParcels = ({hit, onEat, onToys, onMint, annoy, say, random = 
     get eaten() {
       return eaten;
     },
-    /** Колькі пасылак каты адкрылі. */
+    /** Колькі пасылак адкрылі каты і хазяйка. */
     get opened() {
       return opened;
     },
@@ -147,6 +147,20 @@ export const createParcels = ({hit, onEat, onToys, onMint, annoy, say, random = 
       left = 0;
       show();
       hit('thud', 2);
+    },
+    /** Пасылку адкрывае хазяйка: корм яна адразу раздае. null — адкрываць няма чаго. */
+    unpack: (): Cargo | null => {
+      if (state !== 'closed') return null;
+      state = 'open';
+      opened++;
+      left = cargo === 'food' ? 0 : CARGO[cargo].portions;
+      show();
+      hit('crack', 1);
+      if (cargo === 'toys') onToys({...PARCEL_SPOT, y: TOP});
+      return cargo;
+    },
+    get isClosed() {
+      return state === 'closed';
     },
     paw: (cat: Visitor): Extra[] => (state !== 'closed' || !isNear(cat) || cat.height > 0.15 ? [] : [{at: {...PARCEL_SPOT, y: TOP}, radius: 0.13, label: 'адкрыць пасылку', isLow: true, act: () => {
       state = 'open';

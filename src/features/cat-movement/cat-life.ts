@@ -6,8 +6,8 @@ import type {CatState} from './cat-motion';
 
 type Place = Point & {y: number};
 /** Месца для сну і пункты на падлозе, з якіх на яго заскокваюць. */
-export type Bed = {name: string; place: Place; heading: number; entrances: readonly Point[]; /** Як кот там ляжыць, звычайна клубочкам. */ pose?: 'belly' | 'sit' | 'eat' | 'squat'; /** Туды кот ідзе ахвотней, чым у ложак: да хазяйкі, да міскі, у латок. */ isInvite?: boolean; /** Пакуль кот там, клавішы яго не падымаюць. */ isLocked?: boolean; /** Праз колькі секунд без клавіш ён туды пойдзе. */ patience?: number};
-export type World = {obstacles: readonly Obstacle[]; area: Rect; beds: readonly Bed[]};
+export type Bed = {name: string; place: Place; heading: number; entrances: readonly Point[]; /** Як кот там ляжыць, звычайна клубочкам. */ pose?: 'belly' | 'sit' | 'eat' | 'squat'; /** Туды кот ідзе ахвотней, чым у ложак: да хазяйкі, да міскі, у латок. */ isInvite?: boolean; /** Пакуль кот там, клавішы яго не падымаюць. */ isLocked?: boolean; /** Праз колькі секунд без клавіш ён туды пойдзе. */ patience?: number; /** Туды кот бяжыць, а не ідзе. */ isRun?: boolean};
+export type World = {obstacles: readonly Obstacle[]; area: Rect; beds: readonly Bed[]; /** Куды зараз нельга ступіць толькі гэтаму кату. */ fences?: readonly Obstacle[]};
 /** face — куды павярнуць морду, калі яна не супадае з кірункам руху. */
 export type Input = {direction: Point; face?: number; act: boolean; jump: boolean; /** Махнуў лапай. */ paw?: boolean; /** Кот робіць гэта сам, без гульца. */ isInstinct?: boolean};
 
@@ -118,7 +118,7 @@ const findLanding = ({motion, height}: Cat, direction: Point, obstacles: readonl
   return best;
 };
 
-const stepAwake = (cat: Cat, input: Input, dt: number, obstacles: readonly Obstacle[], area: Rect): Cat => {
+const stepAwake = (cat: Cat, input: Input, dt: number, obstacles: readonly Obstacle[], area: Rect, fences: readonly Obstacle[]): Cat => {
   if (cat.life.kind !== 'awake') return cat;
   const wanted = isWanted(input, cat.motion);
   const idle = wanted || cat.life.fall !== null ? 0 : cat.life.idle + dt;
@@ -129,7 +129,7 @@ const stepAwake = (cat: Cat, input: Input, dt: number, obstacles: readonly Obsta
   const step = fall === null || obstacles.some((o) => o.isPit && Math.abs(height - o.top!) < 0.2 && isInside(cat.motion.position, o)) ? STEP_UP : LEDGE_GRAB;
   const blocking = obstacles.filter(({top, passUnder}) => top === undefined || (height < top - step && !(passUnder && height <= top - BODY_HEIGHT)));
   const acted = input.act && fall === null ? {...cat.motion, activity: nextActivity(cat.motion.activity)} : cat.motion;
-  const motion = stepCat(acted, input.direction, dt, blocking, area, height < 0.05, input.face);
+  const motion = stepCat(acted, input.direction, dt, blocking, area, height < 0.05, input.face, fences);
 
   const under = obstacles.filter((o) => o.top !== undefined && isInside(motion.position, o));
   const pit = under.find((o) => o.isPit && o.top! <= height + step);
@@ -189,6 +189,7 @@ export const stepLife = (state: Cat, input: Input, dt: number, world: World, fri
   const cat = {...state, isRoused, grudge: Math.max(0, state.grudge - dt), rest: input.paw ? SWAT_PAUSE : Math.max(0, state.rest - dt)};
   const {motion, life} = cat;
   const {beds, area} = world;
+  const {fences = []} = world;
   const moving: Obstacle[] = Math.abs(friend.height - cat.height) < 0.35 ? [{kind: 'circle', ...friend.motion.position, radius: CAT_RADIUS * 0.8}] : [];
   const obstacles = [...world.obstacles, ...moving];
 
@@ -198,8 +199,8 @@ export const stepLife = (state: Cat, input: Input, dt: number, world: World, fri
       // хазяйка села і чакае, або ўстала і месца больш няма
       if (!wanted || bed?.isLocked) return !bed || (!bed.isInvite && beds.some(({isInvite}) => isInvite)) ? goToBed(cat, beds) : cat;
       // з каленяў і канапы побач з ёй кот саскоквае на падлогу
-      if (cat.height > STEP_UP && (!bed || bed.isInvite)) return hop(cat, {...nearestFloor(motion.position, obstacles, area), y: 0}, 'awake');
-      return stepAwake({...cat, motion: {...motion, activity: 'stand'}, life: {kind: 'awake', idle: 0, fall: null}}, {...input, act: false}, dt, obstacles, area);
+      if (cat.height > STEP_UP && (!bed || bed.isInvite)) return hop(cat, {...nearestFloor(motion.position, [...obstacles, ...fences], area), y: 0}, 'awake');
+      return stepAwake({...cat, motion: {...motion, activity: 'stand'}, life: {kind: 'awake', idle: 0, fall: null}}, {...input, act: false}, dt, obstacles, area, fences);
     }
     case 'hop': {
       const time = Math.min(1, life.time + dt / HOP_TIME);
@@ -222,7 +223,7 @@ export const stepLife = (state: Cat, input: Input, dt: number, world: World, fri
       };
     }
     case 'going': {
-      if (wanted) return stepAwake({...cat, life: {kind: 'awake', idle: 0, fall: null}}, input, dt, obstacles, area);
+      if (wanted) return stepAwake({...cat, life: {kind: 'awake', idle: 0, fall: null}}, input, dt, obstacles, area, fences);
       const {position} = motion;
       const bed = beds[life.bed] as Bed | undefined;
       if (!bed) return goToBed(cat, beds);
@@ -230,7 +231,7 @@ export const stepLife = (state: Cat, input: Input, dt: number, world: World, fri
       if (cat.height > STEP_UP) {
         // ужо на ложку ці канапе — проста кладзецца на сваё месца, інакш спачатку саскоквае
         if (isBeside(cat, bed)) return isBedFree ? hop(cat, bed.place, 'asleep', bed.heading, life.bed) : cat;
-        return hop(cat, {...nearestFloor(position, obstacles, area), y: 0}, 'going', undefined, life.bed);
+        return hop(cat, {...nearestFloor(position, [...obstacles, ...fences], area), y: 0}, 'going', undefined, life.bed);
       }
       // месца на падлозе: проста сядае
       if (bed.place.y <= STEP_UP && distance(bed.place, position) < 0.1) {
@@ -247,15 +248,16 @@ export const stepLife = (state: Cat, input: Input, dt: number, world: World, fri
       replan -= dt;
       if (replan <= 0) {
         // шлях лічым нанова: другі кот мог перагарадзіць праход
-        const routes = bed.entrances.map((entrance) => findPath(position, entrance, CAT_RADIUS * 0.95, floorOf(world.obstacles), area, moving)).filter((route) => route !== null);
+        const routes = bed.entrances.map((entrance) => findPath(position, entrance, CAT_RADIUS * 0.95, floorOf(world.obstacles), area, [...moving, ...fences])).filter((route) => route !== null);
         path = routes.sort((a, b) => pathLength(position, a) - pathLength(position, b))[0] ?? [];
         replan = REPLAN;
       }
       while (path.length > 1 && distance(path[0], position) < 0.1) path = path.slice(1);
       const next = path[0];
       const far = next ? distance(next, position) : 0;
-      const direction = next && far > 0.02 ? {x: ((next.x - position.x) / far) * 0.7, z: ((next.z - position.z) / far) * 0.7} : STILL;
-      const walked = stepCat(motion, direction, dt, [...floorOf(world.obstacles), ...moving], area, false);
+      const pace = bed.isRun ? 1 : 0.7;
+      const direction = next && far > 0.02 ? {x: ((next.x - position.x) / far) * pace, z: ((next.z - position.z) / far) * pace} : STILL;
+      const walked = stepCat(motion, direction, dt, [...floorOf(world.obstacles), ...moving], area, false, undefined, fences);
       const sill = Math.max(0, ...world.obstacles.filter((o) => o.top !== undefined && o.top <= STEP_UP && isInside(walked.position, o)).map(({top}) => top!));
       return {...cat, motion: walked, height: cat.height + (sill - cat.height) * (1 - Math.exp(-dt * 25)), life: {...life, path, replan}};
     }
@@ -264,7 +266,7 @@ export const stepLife = (state: Cat, input: Input, dt: number, world: World, fri
         const landing = findLanding(cat, input.direction, world.obstacles, friend);
         if (landing) return hop(cat, landing, 'awake', landing.turn);
       }
-      const next = stepAwake(cat, input, dt, obstacles, area);
+      const next = stepAwake(cat, input, dt, obstacles, area, fences);
       if (next.life.kind !== 'awake' || wanted) return next;
       const invite = beds.find(({isInvite}) => isInvite);
       const isEager = invite && !next.isRoused && next.grudge === 0;

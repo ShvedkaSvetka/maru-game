@@ -1,6 +1,7 @@
 import {CylinderGeometry, Group, Mesh, SphereGeometry, TorusGeometry} from 'three';
 import {toon} from '../../art-style';
-import {BED, CLOSET, DESK, DESK_CHAIR, NIGHTSTAND, SILL, STOOL} from '../layout';
+import {carved} from '../cupboards';
+import {BED, CLOSET, CUPBOARDS, DESK, DESK_CHAIR, NIGHTSTAND, SILL, STOOL} from '../layout';
 import {box, cloth, createUpright, curtain, cylinder, glowing, slab, solid, tiled, withoutInk} from '../parts';
 import {HEIGHT, SILL_HEIGHT, WALLS} from '../plan';
 import {BLACK} from '../shell';
@@ -116,10 +117,10 @@ export const createBedroom = ({walls, openings}: Shell) => {
   // высокая шафа
   const closet = createUpright(CLOSET);
   const front = CLOSET.minZ;
-  closet.object.add(slab(CLOSET, 0, HEIGHT, '#c6baa9', 0.006));
+  closet.object.add(...carved(CLOSET, 0, HEIGHT, CUPBOARDS.closet, '#c6baa9'));
   const door = (CLOSET.maxX - CLOSET.minX) / 4;
   for (let i = 1; i < 4; i++) closet.object.add(box([0.008, HEIGHT - 0.04, 0.006], [CLOSET.minX + door * i, 0.02, front - 0.002], '#5d564f', 0.002));
   closet.object.add(box([CLOSET.maxX - CLOSET.minX - 0.02, 0.008, 0.006], [(CLOSET.minX + CLOSET.maxX) / 2, 2.05, front - 0.002], '#5d564f', 0.002));
-  for (const i of [1, 3]) closet.object.add(box([0.025, 0.95, 0.03], [CLOSET.minX + door * i, 0.12, front - 0.015], BLACK, 0.006));
+  for (const i of [1, 3.06]) closet.object.add(box([0.025, 0.95, 0.03], [CLOSET.minX + door * i, 0.12, front - 0.015], BLACK, 0.006));
   return {object: bedroom, uprights: [closet]};
 };

@@ -1,10 +1,13 @@
 import {describe, expect, it, vi} from 'vitest';
 import {BASIN, OBSTACLES, obstaclesOf, OPEN_OBSTACLES, PERCH, TOILET_BOWL, WALK_AREA} from '../apartment';
-import {createToiletLid} from '../apartment/doors';
+import {createBalconyDoor, createToiletLid} from '../apartment/doors';
 import {createCat, createCatState, stepLife} from '../cat-movement';
 import type {Input} from '../cat-movement';
+import {pushOut} from '../../shared/collision';
 import {pickTargets} from '../mischief/paw';
+import {OWNER_RADIUS} from '../owner';
 import {findPath} from '../../shared/path';
+import {BALCONY_HANDLE, BALCONY_STAND, createBalcony} from './balcony';
 import {createBath, FILL_TIME, HEARS_AFTER} from './bath';
 import {bite, createCourier, HALL, isDoorOpen, isExpected, stepCourier, VISITS} from './courier';
 import type {Courier, CourierWorld} from './courier';
@@ -18,6 +21,45 @@ import type {Visitor} from './types';
 const DT = 1 / 60;
 const visitor = (x: number, z: number, heading: number, more: Partial<Visitor> = {}): Visitor => ({name: 'marusia', position: {x, z}, heading, height: 0, speed: 0, isFlying: false, isAsleep: false, canReach: true, isAngry: false, isStill: true, ...more});
 const noise = () => {};
+
+describe('хазяйка зачыняе балкон', () => {
+  const open = () => {
+    const [door, annoy, say] = [createBalconyDoor(), vi.fn(), vi.fn()];
+    const balcony = createBalcony({door, hit: noise, annoy, say});
+    const inside = visitor(1.5, 0.4, Math.PI);
+    expect(balcony.job).toBeNull();
+    balcony.offers(inside, true)[0].act();
+    for (let i = 0; i < 120; i++) door.update(DT);
+    return {door, annoy, say, balcony};
+  };
+  const [away, outside] = [visitor(-1, 3, 0), visitor(1.5, -1.2, 0)];
+  it('кот адчыніў: яна злуецца, прыходзіць і зачыняе', () => {
+    const {annoy, say, balcony} = open();
+    expect([annoy.mock.calls, say.mock.calls.length, balcony.isOpen]).toEqual([[['door']], 1, true]);
+    expect(balcony.job).toMatchObject({isCare: true, isUrgent: true});
+    balcony.close([away]);
+    expect([balcony.job, balcony.isOpen]).toEqual([null, false]);
+  });
+  it('ката на балконе не зачыняе: кліча дадому і прыходзіць зноў, калі ён вернецца', () => {
+    const {say, balcony} = open();
+    balcony.close([outside]);
+    balcony.step([outside]);
+    expect([balcony.isOpen, balcony.job]).toEqual([true, null]);
+    expect(say).toHaveBeenLastCalledWith('owner', 'Ану дадому, холадна!');
+    balcony.step([away]);
+    expect(balcony.job).not.toBeNull();
+    balcony.close([away]);
+    expect(balcony.isOpen).toBe(false);
+  });
+  it('яна дацягваецца да ручкі і не стаіць там, дзе пройдзе палатно', () => {
+    const solid = OPEN_OBSTACLES.map((o) => ({...o, passUnder: false}));
+    const {x, z} = BALCONY_STAND;
+    expect(solid.filter((o) => pushOut(BALCONY_STAND, OWNER_RADIUS, o) !== BALCONY_STAND)).toEqual([]);
+    expect(findPath({x: -1.5, z: 1.85}, BALCONY_STAND, OWNER_RADIUS, solid, WALK_AREA)).not.toBeNull();
+    expect(Math.hypot(x - BALCONY_HANDLE.x, z - BALCONY_HANDLE.z)).toBeLessThan(0.6);
+    expect(Math.hypot(x - 2.01, z + 0.2)).toBeGreaterThan(0.95 + OWNER_RADIUS);
+  });
+});
 
 describe('рыбкі ва ўнітазе', () => {
   const cat = visitor(TOILET_BOWL.x - 0.45, TOILET_BOWL.z, Math.PI / 2);

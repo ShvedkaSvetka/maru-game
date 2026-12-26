@@ -1,6 +1,7 @@
 import {CylinderGeometry, Group, Mesh, SphereGeometry, TorusGeometry} from 'three';
 import {toon} from '../../art-style';
-import {HALL_CLOSET, HALL_CLOSET_SIDE, HALL_SHELF, PARCEL, POUF, RACK, RACK_SIDE} from '../layout';
+import {carved} from '../cupboards';
+import {CUPBOARDS, HALL_CLOSET, HALL_CLOSET_SIDE, HALL_SHELF, PARCEL, POUF, RACK, RACK_SIDE} from '../layout';
 import {box, createUpright, cylinder, slab, solid} from '../parts';
 import {HEIGHT, WALLS} from '../plan';
 import {addSkin, BLACK} from '../shell';
@@ -14,7 +15,7 @@ export const createHall = ({walls}: Shell) => {
   const hall = new Group();
   // белыя шафы з доўгімі чорнымі ручкамі
   const back = createUpright(HALL_CLOSET);
-  back.object.add(slab(HALL_CLOSET, 0, HEIGHT, CLOSET, 0.006), box([0.008, HEIGHT - 0.04, 0.006], [-1.54, 0.02, HALL_CLOSET.minZ - 0.002], LINE, 0.002), box([0.024, 0.95, 0.03], [-1.6, 0.75, HALL_CLOSET.minZ - 0.015], BLACK, 0.006), box([0.024, 0.95, 0.03], [-1.48, 0.75, HALL_CLOSET.minZ - 0.015], BLACK, 0.006));
+  back.object.add(...carved(HALL_CLOSET, 0, HEIGHT, CUPBOARDS.hall, CLOSET), box([0.008, HEIGHT - 0.04, 0.006], [-1.54, 0.02, HALL_CLOSET.minZ - 0.002], LINE, 0.002), box([0.024, 0.95, 0.03], [-1.6, 0.75, HALL_CLOSET.minZ - 0.015], BLACK, 0.006));
   const side = createUpright(HALL_CLOSET_SIDE);
   side.object.add(slab(HALL_CLOSET_SIDE, 0, HEIGHT, CLOSET, 0.006), box([0.006, HEIGHT - 0.04, 0.008], [HALL_CLOSET_SIDE.maxX + 0.002, 0.02, 5.15], LINE, 0.002), box([0.03, 0.95, 0.024], [HALL_CLOSET_SIDE.maxX + 0.015, 0.75, 5.08], BLACK, 0.006));
   // дубовая панэль з гаплікамі, парасон, пуф

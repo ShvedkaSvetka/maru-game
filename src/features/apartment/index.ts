@@ -1,6 +1,7 @@
 export {createApartment} from './apartment';
 export type {Hinge} from './doors';
-export {BALCONY_GATE, BASIN, BEDS, BOWLS, DESK, DISHES, FAN, GIFTS, GLOBE, HUMIDIFIER, LITTER_TOP, LITTERS, OBSTACLES, obstaclesOf, OPEN_OBSTACLES, PAPER, PERCH, POT, SCARF_HOME, SNOWMAN, TABLE, THING_OBSTACLES, TOILET, TOILET_BOWL, TRACK, TREE, WALK_AREA} from './layout';
+export {BALCONY_GATE, BASIN, BEDS, BOWLS, CHAIRS, CUPBOARD_IDS, CUPBOARDS, DESK, DISHES, FAN, GIFTS, GLOBE, HUMIDIFIER, LAMPS, LITTER_TOP, LITTERS, OBSTACLES, obstaclesOf, OPEN_OBSTACLES, PAPER, PERCH, POT, SCARF_HOME, shelfSpot, SNOWMAN, TABLE, THING_OBSTACLES, TOILET, TOILET_BOWL, TRACK, TREE, WALK_AREA} from './layout';
+export type {Cupboard, CupboardId} from './layout';
 export {HEIGHT, HOME} from './plan';
 export {bake, box, cylinder, glowing, withoutInk} from './parts';
 export type {Lamp} from './rooms/living';

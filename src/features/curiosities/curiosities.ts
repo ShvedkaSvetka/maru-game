@@ -6,12 +6,14 @@ import type {Stage} from '../cat-view';
 import type {Extra, Trick} from '../mischief';
 import {createCourierFigure, createSantaFigure} from '../owner';
 import type {Stroke} from '../owner';
+import {createBalcony} from './balcony';
 import {BATH_VIEW, createBath} from './bath';
 import {bite, createCourier, HALL, isDoorOpen, isExpected, stepCourier} from './courier';
 import {createDrops} from './drops';
 import {createFishing} from './fish';
 import {createBirds, KINDS} from './birds';
-import {createParcels, PARCEL_BLOCK} from './parcels';
+import {createParcels, PARCEL_BLOCK, PARCEL_SPOT} from './parcels';
+import type {Cargo} from './parcels';
 import type {Hit, Offers, Visitor} from './types';
 
 type Spot = {x: number; y: number; z: number};
@@ -40,8 +42,10 @@ const RING_PAUSE = 6;
 const CHATTER_PAUSE = 9;
 /** Як часта замест кур'ера прыходзіць Дзед Мароз. */
 const SANTA_SHARE = 0.35;
+/** Праз колькі секунд пасля замовы ў краме звоніць кур'ер. */
+export const ORDER_TIME = 14;
 
-/** Усё цікавае ў кватэры, за што хазяйка не злуецца, і купанне ў мыйцы, за якое злуецца. */
+/** Усё цікавае ў кватэры, за што хазяйка не злуецца, а таксама купанне ў мыйцы і адчынены балкон, за якія злуецца. */
 export const createCuriosities = ({doors, hit, annoy, irritate, say, strokeOf, onEat, onCatch, onToys, onMint, onSanta}: World) => {
   const object = new Group();
   const drops = createDrops();
@@ -49,12 +53,15 @@ export const createCuriosities = ({doors, hit, annoy, irritate, say, strokeOf, o
   const birds = createBirds(hit);
   const parcels = createParcels({hit, onEat, onToys, onMint, annoy, say});
   const bath = createBath(drops, hit, annoy);
+  const balcony = createBalcony({door: doors.balcony, hit, annoy, say});
   const figures = {courier: createCourierFigure(), santa: createSantaFigure()};
   let guise: keyof typeof figures = 'courier';
   object.add(drops.object, fish.object, birds.object, parcels.object, bath.object, figures.courier.root, figures.santa.root);
 
   let courier = createCourier();
-  let isOpen = false;
+  /** Што замовілі ў краме. */
+  let ordered: Cargo | null = null;
+  let isOwnerHome = true;
   let bites = 0;
   let biter: CatName | null = null;
   let ring = 0;
@@ -62,12 +69,6 @@ export const createCuriosities = ({doors, hit, annoy, irritate, say, strokeOf, o
   let bubbling = 0;
   let visitors: readonly Visitor[] = [];
 
-  const balcony = ({position: {x, z}}: Visitor): Extra[] => (isOpen || z < 0 || z > 0.75 || x < 1 || x > 2.09 ? [] : [{at: {x: Math.min(1.8, Math.max(1.36, x)), y: 0.4, z: -0.16}, radius: 0.09, label: 'адчыніць балкон', act: () => {
-    isOpen = true;
-    doors.balcony.setOpen(true);
-    hit('thud', 1);
-    return null;
-  }}]);
   const legs = ({name, position}: Visitor): Extra[] => (courier.phase !== 'stay' || courier.ouch > 0 || position.z < 4.6 ? [] : [{at: {x: HALL.x, y: 0.3, z: courier.z}, radius: 0.12, label: guise === 'santa' ? 'укусіць Дзеда Мароза' : 'укусіць кур\'ера', act: () => {
     courier = bite(courier);
     bites++;
@@ -81,6 +82,15 @@ export const createCuriosities = ({doors, hit, annoy, irritate, say, strokeOf, o
     birds,
     parcels,
     giveFishBack: fish.giveBack,
+    /** Дзе ляжыць неадкрытая пасылка. */
+    get parcel(): Spot | null {
+      return parcels.isClosed ? {...PARCEL_SPOT, y: PARCEL_BLOCK.top!} : null;
+    },
+    /** Замова ў краме: кур'ер прывязе менавіта гэта. */
+    order: (cargo: Cargo) => {
+      ordered = cargo;
+      if (courier.phase === 'away') courier = {...courier, wait: Math.min(courier.wait, courier.time + ORDER_TIME)};
+    },
     offersOf: (name: CatName): Offers => {
       const cat = visitors.find((visitor) => visitor.name === name);
       if (!cat) return {paw: [], teeth: []};
@@ -92,12 +102,18 @@ export const createCuriosities = ({doors, hit, annoy, irritate, say, strokeOf, o
         if (fish.caught + birds.caught > before) say(name, name === 'marusia' ? 'Злавіла!' : 'Злавіў!');
         return follow;
       }}));
-      return {paw: [...cheer(fish.offers(cat, others)), ...balcony(cat), ...cheer(birds.offers(cat)), ...parcels.paw(cat), ...bath.offers(cat)], teeth: [...parcels.teeth(cat), ...legs(cat)]};
+      return {paw: [...cheer(fish.offers(cat, others)), ...balcony.offers(cat, isOwnerHome), ...cheer(birds.offers(cat)), ...parcels.paw(cat), ...bath.offers(cat)], teeth: [...parcels.teeth(cat), ...legs(cat)]};
     },
-    /** Праём свабодны, калі палатно ўжо адышло. */
     get isBalconyOpen() {
-      return isOpen && doors.balcony.share > 0.6;
+      return balcony.isOpen;
     },
+    /** Адчыніць балкон без гульца: кот шкодзіць сам. */
+    balconyOf: (name: CatName): Extra[] => visitors.filter((cat) => cat.name === name).flatMap((cat) => balcony.offers(cat, isOwnerHome)),
+    /** Хазяйцы трэба зачыніць балкон. */
+    get job() {
+      return balcony.job;
+    },
+    closeBalcony: () => balcony.close(visitors),
     get isLidOpen() {
       return fish.isOpen;
     },
@@ -138,6 +154,8 @@ export const createCuriosities = ({doors, hit, annoy, irritate, say, strokeOf, o
     },
     step: (dt: number, cats: readonly Visitor[], ownerAt: string | null, {isDoorHeld = false, isOwnerBusy = false}: {/** Праз дзверы ідзе хазяйка. */ isDoorHeld?: boolean; /** Збіраецца на шпацыр або яе няма: кур'ер прыйдзе пазней. */ isOwnerBusy?: boolean} = {}) => {
       visitors = cats;
+      isOwnerHome = !isOwnerBusy;
+      balcony.step(cats);
       fish.step(dt);
       birds.step(dt, cats);
       const wasRunning = bath.isRunning;
@@ -147,13 +165,17 @@ export const createCuriosities = ({doors, hit, annoy, irritate, say, strokeOf, o
       drops.step(dt);
       const before = courier;
       if (!isOwnerBusy || courier.phase !== 'away') courier = stepCourier(courier, {isMet: ownerAt === 'door', door: doors.entrance.share, cats}, dt);
+      if (ordered && before.phase === 'leave' && courier.phase === 'away') courier = {...courier, wait: ORDER_TIME};
       doors.entrance.setOpen(isDoorHeld || isDoorOpen(courier));
-      if (before.phase === 'away' && courier.phase === 'ring') guise = Math.random() < SANTA_SHARE ? 'santa' : 'courier';
+      if (before.phase === 'away' && courier.phase === 'ring') guise = !ordered && Math.random() < SANTA_SHARE ? 'santa' : 'courier';
       if (before.hasParcel && !courier.hasParcel) {
         if (guise === 'santa') {
           onSanta();
           hit('bell', 1.5);
-        } else parcels.deliver();
+        } else {
+          parcels.deliver(ordered ?? undefined);
+          ordered = null;
+        }
       }
       if (before.phase === 'enter' && courier.phase === 'give') say('courier', guise === 'santa' ? 'Хо-хо-хо! З Новым годам!' : 'Дастаўка!');
       if (courier.phase === 'ring') {
@@ -199,10 +221,9 @@ export const createCuriosities = ({doors, hit, annoy, irritate, say, strokeOf, o
       parcels.tidy();
       bath.tidy();
       bites = 0;
+      ordered = null;
       // пакуль кот на балконе, дзверы застаюцца адчыненыя
-      if (visitors.some(({position}) => position.z < 0.2 && position.x > 0.6)) return;
-      isOpen = false;
-      doors.balcony.setOpen(false);
+      balcony.tidy(visitors);
     },
   };
 };

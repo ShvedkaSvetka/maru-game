@@ -1,4 +1,5 @@
 import {CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace} from 'three';
+import type {Texture} from 'three';
 import {withoutInk} from './parts';
 
 type Paint = (g: CanvasRenderingContext2D, random: () => number) => void;
@@ -72,7 +73,7 @@ const FRAMES: readonly Paint[] = [
 ];
 const FRAME_TIME = 5;
 
-/** Экран тэлявізара: пакуль уключаны, ідзе мульцік. */
+/** Экран тэлявізара: пакуль уключаны, ідзе мульцік або праграма, якую даюць. */
 export const createTelevision = (x: number, y: number, z: number) => {
   const textures = FRAMES.map((paint) => {
     const canvas = document.createElement('canvas');
@@ -89,12 +90,16 @@ export const createTelevision = (x: number, y: number, z: number) => {
   screen.rotation.y = Math.PI / 2;
   const object = withoutInk(screen);
   object.visible = false;
+  let program: Texture | null = null;
   return {
     object,
-    setOn: (isOn: boolean) => (object.visible = isOn),
+    setOn: (isOn: boolean, next: Texture | null = null) => {
+      object.visible = isOn;
+      program = next;
+    },
     update: (time: number) => {
-      material.map = textures[Math.floor(time / FRAME_TIME) % textures.length];
-      material.color.setScalar(1.15 + Math.sin(time * 7) * 0.04 + Math.sin(time * 17) * 0.03);
+      material.map = program ?? textures[Math.floor(time / FRAME_TIME) % textures.length];
+      material.color.setScalar((program ? 1.05 : 1.15) + Math.sin(time * 7) * 0.04 + Math.sin(time * 17) * 0.03);
     },
   };
 };
