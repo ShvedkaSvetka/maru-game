@@ -25,7 +25,7 @@ npm run dev
 
 Калі хазяйка пайшла на шпацыр, `T` кладзе катоў спаць, і ім сніцца сон. Там імі таксама гуляюць, `T` будзіць.
 
-Гульня ў інтэрнэце: https://shvedkasvetka.github.io/maru-game/. Рэпазіторый `ShvedkaSvetka/maru-game`: у галіне `main` толькі сабраная гульня (`npm run build`, змесціва `dist` без `art`), у галіне `source` зыходны код.
+Гульня ў інтэрнэце: https://shvedkasvetka.github.io/maru-game/. Рэпазіторый `ShvedkaSvetka/maru-game`: у галіне `main` толькі сабраная гульня (`npm run build`, змесціва `dist` без `art`), у галіне `develop` зыходны код.
 
 Кнопка «Гуляць удваіх» робіць спасылку для сябра на іншым кампутары.
 
