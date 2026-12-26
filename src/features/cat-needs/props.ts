@@ -48,6 +48,9 @@ export const createLitter = (r: Rect, enter: 1 | -1, color: string) => {
     get isFull() {
       return count >= LITTER_LIMIT;
     },
+    get isClean() {
+      return count === 0;
+    },
     /** Пасля ката застаецца загорнуты пясок. */
     soil: (isPoo: boolean) => {
       const heap = new Group();

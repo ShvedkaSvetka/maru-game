@@ -191,6 +191,25 @@ describe('міскі пусцеюць, латкі перапаўняюцца', (
     needs.step(DT, [seen('marusia')]);
     expect(needs.placeOf('marusia')).toMatchObject({name: 'у латку'});
   });
+  it('купу ў латку можна папрасіць прыбраць, не чакаючы, пакуль ён напоўніцца', () => {
+    const {needs} = world();
+    const left: (string | null)[] = [];
+    // адзін раз у туалет, потым побач з місакамі
+    for (let t = 0; t < EVERY.poo && !left.some((poo) => poo); t += DT)
+      left.push(...needs.step(DT, [seen('timka', {isThere: needs.placeOf('timka') !== null})]).map(({poo}) => poo));
+    // пасля місак і «малой» справы купы няма
+    expect(left.length).toBeGreaterThan(1);
+    expect(left.filter((poo) => poo)).toHaveLength(1);
+    const id = left.at(-1)!;
+    expect(id).toMatch(/^litter:/);
+    expect(needs.isSoiled(id)).toBe(true);
+    expect(idsOf(needs)).not.toContain(id);
+    needs.ask(id);
+    expect(needs.jobs[0]).toMatchObject({id, isAsked: true, isUrgent: true});
+    needs.finish(id);
+    expect(needs.isSoiled(id)).toBe(false);
+    expect(idsOf(needs)).not.toContain(id);
+  });
   it('пустая міска не замінае хадзіць у туалет', () => {
     const {needs} = world();
     const at = {x: BOWLS.water.x, z: BOWLS.water.z + 0.45};

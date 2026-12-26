@@ -1,0 +1,1 @@
+export {createPlacards} from './placard';

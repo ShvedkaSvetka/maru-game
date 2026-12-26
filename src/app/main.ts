@@ -19,6 +19,7 @@ import type {Bite, Paw, Prankster, Target} from '../features/mischief';
 import {approach, CHORE, createDesk, createOwner, createOwnerBody, createOwnerFigure, DESK_VIEW, inviteOf, isDoorHeld, isDressed, isOut, OWNER_RADIUS, solidOf, stepDesk, stepOwner, takeFish, TIDYING} from '../features/owner';
 import type {Errand, Job, Lead, Stroke} from '../features/owner';
 import {createComputer, createCupboards, createNotes, createOwnerCamera, createPlay, createPranks, createTreats, createYoutube, pickStage} from '../features/owner-play';
+import {createPlacards} from '../features/placard';
 import {createDecor, createNewYear} from '../features/new-year';
 import {createSurprises} from '../features/surprises';
 import {actionOf, createPanel, createParty, lensOf} from '../features/together';
@@ -127,7 +128,7 @@ const speak = (who: Speaker, words: string) => {
   speaker = who;
 };
 /** Рыбка ў зубах і ўха. */
-const soup = createFishSoup({hit: sounds.hit, onGone: (fish) => curiosities.giveFishBack(fish), isOverWater: (name) => curiosities.isPerched(name), isMouthFull: (name) => mischief.isMouthFull(name) || newYear.isMouthFull(name)});
+const soup = createFishSoup({hit: sounds.hit, onGone: (fish) => curiosities.giveFishBack(fish), isOverWater: (name) => curiosities.isPerched(name), isMouthFull: (name) => mischief.isMouthFull(name) || newYear.isMouthFull(name) || placards.isCarried(name)});
 let soups = 0;
 const curiosities = createCuriosities({doors: apartment.doors, hit: sounds.hit, annoy: mischief.annoy, irritate: mischief.irritate, say: speak, strokeOf: (name) => strokeOf(name), onEat: (name) => needs.feed(name), onCatch: soup.take,
   onSanta: () => newYear.refill(),
@@ -142,7 +143,7 @@ const curiosities = createCuriosities({doors: apartment.doors, hit: sounds.hit, 
 /** Есці, піць і ў туалет. */
 const needs = createNeeds({hit: sounds.hit, say: speak, dig: (name, paw, at) => models[name].swipe(paw, at), onMess: () => mischief.annoy('floor')});
 /** Падарункі, цягнік, снежны шар, каляндар, снегавік, хлопушкі, стравы і мішура. */
-const newYear = createNewYear({hit: sounds.hit, annoy: mischief.annoy, say: speak, addToy: mischief.add, onEat: (name) => needs.feed(name), lamps: apartment.lamps, isMouthFull: (name) => mischief.isMouthFull(name) || soup.isHeld(name)});
+const newYear = createNewYear({hit: sounds.hit, annoy: mischief.annoy, say: speak, addToy: mischief.add, onEat: (name) => needs.feed(name), lamps: apartment.lamps, isMouthFull: (name) => mischief.isMouthFull(name) || soup.isHeld(name) || placards.isCarried(name)});
 /** Выпадковае: сонечны зайчык і салют. */
 const surprises = createSurprises({hit: sounds.hit, say: speak});
 scene.add(curiosities.object, needs.object, soup.object, newYear.object, surprises.object);
@@ -194,15 +195,22 @@ const leaveSeat = () => play.give(null);
 const notes = createNotes({store: localStorage, onClose: leaveSeat});
 const computer = createComputer({store: localStorage, onOrder: curiosities.order, onSent: () => speak('owner', 'Справаздачу здала!'), onClose: leaveSeat});
 scene.add(cupboards.object, treats.object, notes.object);
+/** Кот пакакаў і нясе хазяйцы плакат, каб прыбрала. */
+const placards = createPlacards({obstacles: withPeople(OBSTACLES), ceiling: HEIGHT, onShow: (name) => {
+  models[name].meow();
+  sounds.meow(name);
+  speak(name, 'Мяў! Прыбяры, калі ласка');
+}});
+scene.add(placards.object);
 /** Месцы, дзе кот можа легчы: ложак, канапа і апошняе, куды яго цягне зараз. */
 const bedsOf = (name: CatName): readonly Bed[] => {
   const {bed} = callOf(name);
   return bed ? [...BEDS[name], bed] : BEDS[name];
 };
-/** Куды ката цягне зараз: да талеркі, да міскі ці ў латок, да хазяйкі або нашкодзіць. */
-type Call = {kind: 'treat' | 'need' | 'owner' | 'prank'; bed: Bed} | {kind: null; bed: null};
+/** Куды ката цягне зараз: да талеркі, да міскі ці ў латок, з плакатам, да хазяйкі або нашкодзіць. */
+type Call = {kind: 'treat' | 'need' | 'placard' | 'owner' | 'prank'; bed: Bed} | {kind: null; bed: null};
 function callOf(name: CatName): Call {
-  for (const [kind, bed] of [['treat', treats.placeOf(name)], ['need', needs.placeOf(name)], ['owner', inviteOf(name, owner)], ['prank', pranks.placeOf(name)]] as const) if (bed) return {kind, bed};
+  for (const [kind, bed] of [['treat', treats.placeOf(name)], ['need', needs.placeOf(name)], ['placard', placards.placeOf(name)], ['owner', inviteOf(name, owner)], ['prank', pranks.placeOf(name)]] as const) if (bed) return {kind, bed};
   return {kind: null, bed: null};
 }
 /** Кот уладкаваўся там, куды яго клікалі. */
@@ -324,6 +332,7 @@ const tidy = () => {
   treats.clear();
   cupboards.tidy();
   pranks.reset();
+  placards.reset();
   soups = 0;
   owner = {...owner, dish: null, chore: null, worked: 0, isRaging: false};
 };
@@ -436,6 +445,13 @@ const readPaw = (name: CatName) => {
   if (!swings[name]) swing(name, paw, targets[name][paw]);
   return true;
 };
+/** Кот выпускае ўсё з зубоў. */
+const dropAll = (name: CatName) => {
+  mischief.release(name);
+  mischief.dropScarf(name);
+  soup.release(toPrankster(name));
+  newYear.release(name);
+};
 /** Лапа дацягнулася. */
 const land = (name: CatName, {paw, target}: Swing) => {
   if (!target) return;
@@ -453,10 +469,7 @@ const land = (name: CatName, {paw, target}: Swing) => {
   }
   if (blow?.kind === 'hit' && canSwat(cats[name], cats[friend])) {
     // ад удару кот выпускае ўсё з зубоў
-    mischief.release(friend);
-    mischief.dropScarf(friend);
-    soup.release(toPrankster(friend));
-    newYear.release(friend);
+    dropAll(friend);
     cats[friend] = knock(cats[friend], position, KNOCK);
     jolts[friend] = paw === 'left' ? -1 : 1;
     sounds.slap();
@@ -517,7 +530,7 @@ const faceBulb = (name: CatName, isBusy: boolean) => {
 /** Спакойна стаіць, сядзіць або ляжыць: такога ката хазяйка гладзіць. */
 const isStill = (name: CatName) => {
   const {motion, life, grudge} = cats[name];
-  return life.kind === 'awake' && life.fall === null && grudge <= 0 && motion.activity !== 'jump' && speedOf(motion) < 0.05
+  return !placards.isCarried(name) && life.kind === 'awake' && life.fall === null && grudge <= 0 && motion.activity !== 'jump' && speedOf(motion) < 0.05
     && !isSteered(name) && !swings[name] && !mischief.chewOf(name);
 };
 /** Як часта Цімка мяўкае, калі просіць расчасаць. */
@@ -546,8 +559,13 @@ const stepNeeds = () => {
       isBusy: (!isNeeding && (isInvited(name) || isLeaving)) || grudge > 0 || isPetted(name) || mischief.chewOf(name) !== null || (name === 'timka' && (owner.call !== null || owner.visit !== null)),
     };
   }));
-  for (const {name, wasAwake} of done) {
+  for (const {name, wasAwake, poo} of done) {
     const cat = cats[name];
+    if (poo) {
+      // зубы вольныя для плаката
+      dropAll(name);
+      placards.give(name, poo, wasAwake);
+    }
     cats[name] = wasAwake ? {...cat, motion: {...cat.motion, activity: 'stand'}, life: {kind: 'awake', idle: 0, fall: null}} : goToBed(cat, bedsOf(name));
   }
   // вечка адчынілася пад катом: ён пераскоквае на край
@@ -572,6 +590,7 @@ const listJobs = (): Job[] => {
 const followChore = (before: typeof owner) => {
   const {chore, worked, isRaging} = owner;
   if (isRaging && !before.isRaging) speak('owner', 'Ну ўсё! Што вы тут нарабілі?!');
+  else if (chore?.isAsked && chore !== before.chore && !isRaging && !isMistress) speak('owner', 'Мой кот, мая купа… Іду!');
   else if (chore && chore !== before.chore && !isRaging && choreOf(chore.id).says) speak('owner', choreOf(chore.id).says);
   else if (before.isRaging && !isRaging && !isOut(owner.walk)) speak('owner', 'Фух, чыста');
   if (!chore || chore !== before.chore || worked < CHORE.done || before.worked >= CHORE.done) return;
@@ -589,6 +608,28 @@ const followChore = (before: typeof owner) => {
   if (isRaging || isMistress) mischief.soothe(3);
 };
 const wakeAt = (name: CatName) => (cats[name] = {...cats[name], motion: {...cats[name].motion, activity: 'stand'}, life: {kind: 'awake', idle: 0, fall: null}});
+/** Кот з плакатам бяжыць да хазяйкі, а яна потым ідзе прыбіраць. */
+const stepPlacards = () => {
+  const {runs, freed, asked} = placards.step(STEP, NAMES.map((name) => {
+    const isCalled = callOf(name).kind === 'placard';
+    const {life, motion: {position}} = cats[name];
+    const isThere = isCalled && isInvited(name);
+    const isComing = isCalled && !isThere && isOnItsOwn(cats[name]) && life.kind !== 'awake' && life.bed === BEDS[name].length;
+    return {name, position, isThere, isComing, isResting: isOnItsOwn(cats[name]) && !isThere && !isComing};
+  }), {
+    mistress: {position: owner.position, heading: owner.heading, canSee: owner.walk.stage === 'home' && !owner.isRaging, chore: owner.errand === 'chore' ? owner.chore?.id ?? null : null},
+    isSoiled: needs.isSoiled, solid: obstacles, ground, area: WALK_AREA,
+  });
+  for (const mess of asked) {
+    needs.ask(mess);
+    if (isMistress) speak('owner', 'Ой, трэба прыбраць!');
+  }
+  for (const {name, wasAwake} of freed) {
+    if (wasAwake) wakeAt(name);
+    else cats[name] = goToBed(cats[name], bedsOf(name));
+  }
+  for (const name of runs) cats[name] = goToBed(cats[name], bedsOf(name));
+};
 /** Каты бягуць да талерак, ядуць і зноў вольныя. */
 const stepTreats = () => {
   for (const name of treats.takeCalls()) cats[name] = goToBed({...cats[name], grudge: 0}, bedsOf(name));
@@ -769,6 +810,7 @@ const simulate = () => {
   mischief.step(STEP, [marusia, timka], mouths);
   stepCuriosities([marusia, timka]);
   stepNeeds();
+  stepPlacards();
   stepTreats();
   stepPranks();
   stepSoup([marusia, timka]);
@@ -779,8 +821,8 @@ const simulate = () => {
     return {paw: [...fun.paw, ...basic.paw, ...festive.paw, ...surprises.offersOf(name)], teeth: [...soup.teeth(name === 'marusia' ? marusia : timka, cookOf()), ...fun.teeth, ...basic.teeth, ...festive.teeth]};
   });
   apartment.humidifier.setCovered(mischief.isCovered);
-  bites.marusia = mischief.biteOf(marusia, timka, offers.marusia.teeth);
-  bites.timka = mischief.biteOf(timka, marusia, offers.timka.teeth);
+  bites.marusia = placards.isCarried('marusia') ? null : mischief.biteOf(marusia, timka, offers.marusia.teeth);
+  bites.timka = placards.isCarried('timka') ? null : mischief.biteOf(timka, marusia, offers.timka.teeth);
   targets.marusia = mischief.targetsOf(marusia, timka, offers.marusia.paw);
   targets.timka = mischief.targetsOf(timka, marusia, offers.timka.paw);
   const fixed = obstaclesOf(curiosities.isBalconyOpen, curiosities.isLidOpen);
@@ -795,7 +837,7 @@ const simulate = () => {
   const before = owner;
   const {walk, mess} = owner;
   const hasFallen = stepFallen();
-  owner = stepOwner(owner, {jobs: listJobs(), hasFallen, isDeskMessy: mischief.isDeskMessy, door: apartment.doors.entrance.share, isKeyboardTaken: desk.on !== null || !keyboard, cats: NAMES.map((name) => ({name, ...cats[name].motion.position, y: cats[name].height, isStill: isStill(name) && curiosities.pet !== name, isGuest: isGuest(name), isIdle: isOnItsOwn(cats[name])})), anger: mischief.mood.anger, isEvening: !isDay, summons: curiosities.summons, lead: isMistress ? readLead() : undefined, obstacles: fixed, area: WALK_AREA}, STEP);
+  owner = stepOwner(owner, {jobs: listJobs(), plea: placards.plea, hasFallen, isDeskMessy: mischief.isDeskMessy, door: apartment.doors.entrance.share, isKeyboardTaken: desk.on !== null || !keyboard, cats: NAMES.map((name) => ({name, ...cats[name].motion.position, y: cats[name].height, isStill: isStill(name) && curiosities.pet !== name, isGuest: isGuest(name), isIdle: isOnItsOwn(cats[name])})), anger: mischief.mood.anger, isEvening: !isDay, summons: curiosities.summons, lead: isMistress ? readLead() : undefined, obstacles: fixed, area: WALK_AREA}, STEP);
   if ((mess ?? 0) <= TIDYING.lift && (owner.mess ?? 0) > TIDYING.lift) mischief.tidyDesk();
   if (wasCooking && owner.dish?.stage === 'eat') {
     soups++;
@@ -890,6 +932,8 @@ const shotOf = (name: CatName): CatShot => {
   if (motion.activity === 'sit' && mischief.isRiding(toPrankster(name))) return 'show';
   if (isLeaning(name) && viewFor(name) !== 'behind') return 'paws';
   if (isPetted(name)) return 'pet';
+  // плакат за вушамі засланіў бы ўсё
+  if (placards.isCarried(name)) return 'behind';
   return viewFor(name) === 'behind' ? 'behind' : 'eyes';
 };
 /** Куды глядзіць кот: позірк мышшу, позірк на рэч і штуршок ад удару. */
@@ -939,7 +983,7 @@ const poseCat = (name: CatName, dt: number) => {
   headings[name] = heading;
   update(dt, Math.max(speedOf(motion), Math.min(0.4, turning * 0.15)));
   mouth.getWorldPosition(mouths[name]);
-  const status = needs.statusOf(name) || (life.kind === 'asleep' ? `${isGuest(name) ? 'адпачывае' : 'спіць'} ${bedsOf(name)[life.bed]?.name ?? ''}` : '');
+  const status = (callOf(name).kind === 'need' ? '' : placards.statusOf(name)) || needs.statusOf(name) || (life.kind === 'asleep' ? `${isGuest(name) ? 'адпачывае' : 'спіць'} ${bedsOf(name)[life.bed]?.name ?? ''}` : '');
   statuses[name] = status;
   hints[name].classList.toggle('busy', status !== '');
   const line = hints[name].querySelector('em')!;
@@ -1105,6 +1149,7 @@ renderer.setAnimationLoop((now) => {
   for (const name of NAMES) poseCat(name, dt);
   poseOwner(dt);
   curiosities.update(dt);
+  placards.update(dt, mouths, (name) => cats[name].motion.heading);
   soup.update(mouths, figure.palm.localToWorld(palm.set(0.012, -0.13, 0.022)));
   apartment.update(dt, elapsed);
   decor.update(elapsed);
@@ -1123,6 +1168,8 @@ renderer.setAnimationLoop((now) => {
   hud.showFun(fun, news);
   const isCat = speaker === 'marusia' || speaker === 'timka';
   (isCat ? models[speaker as CatName].head : speaker === 'courier' ? curiosities.courierHead : figure.head).getWorldPosition(head).y += 0.2;
+  // словы над плакатам, а не на ім
+  if (isCat && placards.isCarried(speaker as CatName)) head.y += 0.42;
   // яе ўласныя словы стаяць перад вачыма
   if (isInside && speaker === 'owner') camera.getWorldDirection(head).add(camera.position).y += 0.2;
   if (party.guest) showGuest(dt, party.guest);

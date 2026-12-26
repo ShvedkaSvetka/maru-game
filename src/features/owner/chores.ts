@@ -3,7 +3,7 @@ import type {Obstacle, Point, Rect} from '../../shared/collision';
 import {findPath} from '../../shared/path';
 
 /** Хатняя справа: насыпаць корм, памяняць ваду, пачысціць латок, выцерці падлогу, зачыніць балкон або прыбраць за катамі. */
-export type Job = {id: string; at: Point; /** Клопат пра катоў: робіць заўсёды. Астатняе прыбірае толькі ў лютасці. */ isCare: boolean; /** Не чакае паўзы паміж справамі. */ isUrgent?: boolean; /** Дзе стаць, калі нельга абы-дзе побач. */ spot?: Point};
+export type Job = {id: string; at: Point; /** Клопат пра катоў: робіць заўсёды. Астатняе прыбірае толькі ў лютасці. */ isCare: boolean; /** Не чакае паўзы паміж справамі. */ isUrgent?: boolean; /** Папрасіў кот: дзеля гэтага яна кідае сваю справу. */ isAsked?: boolean; /** Дзе стаць, калі нельга абы-дзе побач. */ spot?: Point};
 /** Дзе яна для гэтага стане. */
 export type Chore = Job & {stand: Point; heading: number};
 

@@ -44,6 +44,7 @@ npm run dev
 - [dreams](docs/features/dreams.md) — сны: мышкі і цмок на Вавелі, космас, дзікі ў Варшаве
 - [fish-soup](docs/features/fish-soup.md) — уха: рыбку ў зубах хазяйцы, а яна варыць
 - [cat-needs](docs/features/cat-needs.md) — міскі і латкі: есці, піць, у туалет
+- [placard](docs/features/placard.md) — плакат: кот пакакаў і кліча хазяйку прыбраць
 - [owner](docs/features/owner.md) — хазяйка: справы, прыборка, злосць, ласка, шпацыр
 - [owner-play](docs/features/owner-play.md) — гульня за хазяйку: тэлявізар, кампутар, нататкі, шафы, «Кушать!»
 - [together](docs/features/together.md) — гульня ўдваіх праз інтэрнэт

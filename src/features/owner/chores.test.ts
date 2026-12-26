@@ -60,6 +60,23 @@ describe('хатнія справы хазяйкі', () => {
     const guest = {name: 'timka' as const, x: -3.4, z: 0.7, y: 0.77, isStill: true, isGuest: true, isIdle: true};
     expect(live(createOwner(), {jobs, cats: [guest]}, 20).done).toEqual([]);
   });
+  it('дзеля просьбы ката кідае другога ката і не чакае паўзы, але кур\'ера сустракае', () => {
+    const jobs = [job('food', BOWLS.food.x, BOWLS.food.z), job('litter:0', LITTER_AT[0].x, LITTER_AT[0].z, {isAsked: true})];
+    const guest = {name: 'marusia' as const, x: -3.4, z: 0.7, y: 0.77, isStill: true, isGuest: true, isIdle: true};
+    expect(live(createOwner(), {jobs, cats: [guest]}, CHORE.pause - 10).done).toEqual(['litter:0']);
+    expect(live(createOwner(), {jobs, summons: 'door'}, 20).done).toEqual([]);
+  });
+  it('перад плакатам спыняецца, паварочваецца да ката і толькі потым ідзе', () => {
+    const jobs = [job('litter:0', LITTER_AT[0].x, LITTER_AT[0].z, {isAsked: true})];
+    const {owner: walking} = live(createOwner(), {jobs}, 5);
+    expect(walking.speed).toBeGreaterThan(0);
+    const cat = {name: 'timka' as const, x: walking.position.x - Math.sin(walking.heading) * 0.8, z: walking.position.z - Math.cos(walking.heading) * 0.8, y: 0, isStill: false, isGuest: false, isIdle: true};
+    const {owner: looking} = live(walking, {jobs, cats: [cat], plea: 'timka'}, 2);
+    expect(looking.speed).toBe(0);
+    expect(looking.position).toEqual(walking.position);
+    expect(Math.cos(looking.heading - Math.atan2(cat.x - looking.position.x, cat.z - looking.position.z))).toBeGreaterThan(0.99);
+    expect(live(looking, {jobs}, 20).done).toEqual(['litter:0']);
+  });
   it('у лютасці бяжыць і прыбірае ўсё, пачынаючы з бліжэйшага', () => {
     const jobs = [job('mess:far', 1, 1.5, {isCare: false}), job('mess:near', -4.3, 3.3, {isCare: false}), job('food', BOWLS.food.x, BOWLS.food.z)];
     const start = {...createOwner(), anger: 88};
