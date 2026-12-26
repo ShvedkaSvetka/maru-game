@@ -58,7 +58,7 @@ export const createPanel = (party: ReturnType<typeof createParty>, current: () =
     note.textContent = 'Злучаю…';
     waiting = window.setTimeout(() => {
       if (party.isOpen) return;
-      note.textContent = 'Не ўдалося злучыцца: сетка не пускае прамое злучэнне. Паспрабуйце іншую сетку, напрыклад мабільны інтэрнэт, і зрабіце новую спасылку.';
+      note.textContent = 'Не ўдалося злучыцца: сетка не пускае прамое злучэнне. Так часта бывае з мабільным інтэрнэтам. Паспрабуйце абодва праз хатні Wi-Fi і зрабіце новую спасылку.';
     }, 20000);
   });
   part('renew').addEventListener('click', () => void invite());

@@ -1,8 +1,9 @@
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {isInvited, packCode, pageFor, PUBLIC_PAGE, toLink, unpackCode} from './code';
 import type {Code} from './code';
 import {actionOf, isGuestKey} from './controls';
 import {readGuest, readHost} from './messages';
+import {addressesOf, relabel, serversFor} from './network';
 
 const OFFER: Code = {type: 'offer', cat: 'timka', sdp: 'v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\n'.repeat(30)};
 
@@ -22,6 +23,32 @@ describe('код-запрашэнне', () => {
     const code = await packCode(OFFER);
     const strange = await packCode({...OFFER, cat: 'барсік' as Code['cat']});
     for (const text of ['', 'абракадабра', code.slice(0, 40), strange, 'A'.repeat(20000)]) expect(await unpackCode(text)).toBeNull();
+  });
+});
+
+describe('сетка', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const RELAY = {urls: 'turn:relay.example:443', username: 'u', credential: 'c'};
+  const answerWith = (answer: () => Promise<Response>) => vi.stubGlobal('fetch', vi.fn(answer));
+
+  it('адрасы з апісання можна даць браўзеру яшчэ раз з новай пазнакай', () => {
+    const sdp = 'v=0\r\na=candidate:842163049 1 udp 1677729535 192.0.2.7 4242 typ srflx raddr 0.0.0.0 rport 0\r\na=end-of-candidates\r\n';
+    const [address, ...rest] = addressesOf(sdp);
+    expect(rest).toEqual([]);
+    expect(relabel(address, '1x0')).toBe('candidate:1x0 1 udp 1677729535 192.0.2.7 4242 typ srflx raddr 0.0.0.0 rport 0');
+  });
+  it('сервер-пасярэднік дадаецца да STUN', async () => {
+    answerWith(() => Promise.resolve(Response.json([RELAY])));
+    const servers = await serversFor('https://relay.example/');
+    expect(servers).toHaveLength(2);
+    expect(servers[1]).toEqual(RELAY);
+  });
+  it('без пасярэдніка ці калі ён не адказаў, застаецца прамое злучэнне', async () => {
+    expect(await serversFor('')).toHaveLength(1);
+    for (const answer of [() => Promise.reject(new Error('няма сеткі')), () => Promise.resolve(Response.json({error: 'ключ'})), () => Promise.resolve(new Response('', {status: 401}))]) {
+      answerWith(answer);
+      expect(await serversFor('https://relay.example/')).toHaveLength(1);
+    }
   });
 });
 
