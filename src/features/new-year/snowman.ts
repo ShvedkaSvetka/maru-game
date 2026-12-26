@@ -82,9 +82,6 @@ export const createSnowman = ({hit, say}: World, bits: Bits) => {
   pose();
   return {
     object,
-    get isGone() {
-      return stage >= 3;
-    },
     get blocks(): readonly Obstacle[] {
       return stage < 3 ? [BLOCK] : [];
     },

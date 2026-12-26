@@ -84,11 +84,3 @@ export const DOOR_LEAVES = {
 export const isInRect = ({x, z}: Point, {minX, maxX, minZ, maxZ}: Rect) => x >= minX && x <= maxX && z >= minZ && z <= maxZ;
 /** Пакой, у якім стаіць пункт; у дзвярным праёме — null. */
 export const roomAt = (point: Point): RoomName | null => ROOM_NAMES.find((name) => ROOMS[name].rects.some((r) => isInRect(point, r))) ?? null;
-/** Прамавугольнік вакол некалькіх пакояў. */
-export const boundsOf = (names: readonly RoomName[]): Rect => {
-  const rects = names.flatMap((name) => ROOMS[name].rects);
-  return {
-    minX: Math.min(...rects.map((r) => r.minX)), maxX: Math.max(...rects.map((r) => r.maxX)),
-    minZ: Math.min(...rects.map((r) => r.minZ)), maxZ: Math.max(...rects.map((r) => r.maxZ)),
-  };
-};

@@ -42,17 +42,12 @@ export const createSnowGlobe = ({hit}: World) => {
   };
   draw();
   let shaken = Infinity;
-  let shakes = 0;
   object.position.set(GLOBE.x, GLOBE.y, GLOBE.z);
   const at = {x: GLOBE.x, y: GLOBE.y + 0.084, z: GLOBE.z};
   return {
     object,
-    get shakes() {
-      return shakes;
-    },
     offers: (): Extra[] => [{at, radius: 0.06, label: 'страсянуць снежны шар', act: () => {
       shaken = 0;
-      shakes++;
       for (const flake of flakes) Object.assign(flake, {vx: (Math.random() - 0.5) * 0.35, vy: 0.08 + Math.random() * 0.22, vz: (Math.random() - 0.5) * 0.35});
       hit('jingle', 1);
       return at;
@@ -76,6 +71,5 @@ export const createSnowGlobe = ({hit}: World) => {
       object.rotation.z = Math.exp(-shaken * 5) * Math.sin(shaken * 34) * 0.16;
       draw();
     },
-    tidy: () => (shakes = 0),
   };
 };

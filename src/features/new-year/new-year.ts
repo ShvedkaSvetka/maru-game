@@ -58,7 +58,6 @@ export const createNewYear = ({lamps, isMouthFull, ...rest}: Omit<World, 'random
     crackers,
     calendar,
     dishes,
-    snowman,
     tinsel,
     bits,
     /** Каты ходзяць праз раскрытую скрынку, а не вакол яе. */
@@ -114,7 +113,7 @@ export const createNewYear = ({lamps, isMouthFull, ...rest}: Omit<World, 'random
     sweep: bits.sweep,
     tidy: () => {
       gifts.refill();
-      for (const part of [train, globe, calendar, snowman, crackers, dishes, tinsel]) part.tidy();
+      for (const part of [train, calendar, snowman, crackers, dishes, tinsel]) part.tidy();
       bits.clear();
       for (const {name, setOn} of lamps) if (dark.delete(name)) setOn(true);
     },

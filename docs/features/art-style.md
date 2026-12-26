@@ -6,7 +6,6 @@
 - `cats/coats.ts` — афарбоўка Марусі і Цімкі; `cats/face.ts` — вочы, павекі, нос, рот; `cats/cat-model.ts` — форма цела і анімацыя; `cats/poses.ts` — косткі і позы.
 - `cats/fur.ts` — слаі поўсці, іх кірунак і даўжыня.
 - `render/toon.ts` — прыступкі святла; `render/ink-pipeline.ts` — контур і свячэнне.
-- `cats/draw-cats.mjs` — ранейшыя плоскія эскізы ў `public/art/cats/`. Гульня іх не выкарыстоўвае.
 
 ## Што лёгка наладзіць
 - Даўжыня поўсці і памер галавы: `fur` і `head` у `SHAPE` (`cat-model.ts`).
