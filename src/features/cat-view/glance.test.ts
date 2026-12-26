@@ -1,5 +1,19 @@
 import {describe, expect, it} from 'vitest';
-import {easeGlance, lookAt} from './glance';
+import {dragLook, easeGlance, lookAt} from './glance';
+import {steer} from './steering';
+
+describe('агляд мышшу', () => {
+  const ahead = {yaw: 0, pitch: 0};
+  it('мыш управа вядзе позірк туды ж, куды і клавіша ўправа', () => {
+    const {steering} = steer({yaw: 0, spin: 0}, {x: 1, z: 0}, true, 0, 0.1);
+    expect(Math.sign(dragLook(ahead, 40, 0).yaw)).toBe(Math.sign(steering.yaw));
+    expect(dragLook(ahead, -40, 0).yaw).toBeCloseTo(-dragLook(ahead, 40, 0).yaw);
+  });
+  it('мыш уніз апускае позірк, але не бясконца', () => {
+    expect(dragLook(ahead, 0, 40).pitch).toBeGreaterThan(0);
+    expect([dragLook(ahead, 0, 9999).pitch, dragLook(ahead, 0, -9999).pitch]).toEqual([1, -0.9]);
+  });
+});
 
 describe('позірк на рэч', () => {
   const eye = {x: 0, y: 1, z: 0};

@@ -54,11 +54,15 @@ describe('сетка', () => {
 
 describe('клавішы ўдваіх', () => {
   it('набор адзін, кім бы ні гулялі', () => {
-    expect(['Enter', 'Slash', 'KeyL', 'ShiftRight', 'KeyE', 'Space'].map(actionOf)).toEqual(['act', 'paw', 'mouth', 'jump', null, null]);
+    expect(['KeyQ', 'KeyE', 'KeyF', 'Space', 'KeyX'].map(actionOf)).toEqual(['leftPaw', 'rightPaw', 'mouth', 'jump', 'sit']);
+  });
+  it('старыя клавішы працуюць як запасныя', () => {
+    expect(['Slash', 'Enter', 'KeyL', 'ShiftRight'].map(actionOf)).toEqual(['leftPaw', 'rightPaw', 'mouth', 'jump']);
+    expect(['KeyW', 'ArrowUp', 'KeyC'].map(actionOf)).toEqual([null, null, null]);
   });
   it('сябар кіруе толькі катом і сном, а прыбраць кватэру ці змяніць час не можа', () => {
-    expect(['ArrowLeft', 'KeyL', 'KeyT'].every(isGuestKey)).toBe(true);
-    expect(['KeyR', 'KeyN', 'KeyM', 'KeyW'].some(isGuestKey)).toBe(false);
+    expect(['ArrowLeft', 'KeyA', 'KeyL', 'KeyF', 'Space', 'KeyX', 'KeyT'].every(isGuestKey)).toBe(true);
+    expect(['KeyR', 'KeyN', 'KeyM', 'KeyC'].some(isGuestKey)).toBe(false);
   });
 });
 

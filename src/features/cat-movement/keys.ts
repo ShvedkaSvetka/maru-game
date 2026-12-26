@@ -1,11 +1,26 @@
-export type Controls = {up: string; down: string; left: string; right: string; /** Правая лапа, а калі побач нічога няма — сесці. */ act: string; /** Левая лапа. */ paw: string; /** Зубы: узяць хустку, пажаваць лямпачку. */ mouth: string; jump: string};
+type Control = 'up' | 'down' | 'left' | 'right' | 'jump' | 'leftPaw' | 'rightPaw' | /** Зубы: узяць хустку, пажаваць лямпачку. */ 'mouth' | /** Сесці, легчы, устаць. */ 'sit';
+export type Controls = Record<Control, readonly string[]>;
 
-/** Адзін набор на гульца, каго б ён ні вёў. Коды клавіш, а не літары: працуюць і ў беларускай, і ў англійскай раскладцы. */
-export const KEYS: Controls = {up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', act: 'Enter', paw: 'Slash', mouth: 'KeyL', jump: 'ShiftRight'};
+/**
+ * Адзін набор на гульца, каго б ён ні вёў: спачатку асноўная клавіша, потым запасная.
+ * Коды клавіш, а не літары: працуюць і ў беларускай, і ў англійскай раскладцы.
+ */
+export const KEYS: Controls = {
+  up: ['KeyW', 'ArrowUp'],
+  down: ['KeyS', 'ArrowDown'],
+  left: ['KeyA', 'ArrowLeft'],
+  right: ['KeyD', 'ArrowRight'],
+  jump: ['Space', 'ShiftRight'],
+  leftPaw: ['KeyQ', 'Slash'],
+  rightPaw: ['KeyE', 'Enter'],
+  mouth: ['KeyF', 'KeyL'],
+  sit: ['KeyX'],
+};
 
 export const readDirection = (pressed: ReadonlySet<string>, keys = KEYS) => {
-  const x = Number(pressed.has(keys.right)) - Number(pressed.has(keys.left));
-  const z = Number(pressed.has(keys.down)) - Number(pressed.has(keys.up));
+  const isHeld = (control: Control) => Number(keys[control].some((code) => pressed.has(code)));
+  const x = isHeld('right') - isHeld('left');
+  const z = isHeld('down') - isHeld('up');
   const length = Math.hypot(x, z) || 1;
   return {x: x / length, z: z / length};
 };

@@ -1,7 +1,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #171631; color: #fff3e2; font: 500 15px/1.4 'Avenir Next', 'Segoe UI', system-ui, sans-serif; }
-#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
-#scene:active { cursor: grabbing; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+[data-view='home']:not(.dreaming) #scene { cursor: grab; }
+[data-view='home']:not(.dreaming) #scene:active { cursor: grabbing; }
 /* падказкі ўверсе: унізе кадра вушкі */
 .hints p, #mischief, .prompt { position: fixed; margin: 0; border-radius: 12px; background: rgb(35 26 48 / 0.62); pointer-events: none; }
 .hints p { top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; padding: 6px 12px; font-size: 13px; left: 14px; max-width: calc(100% - 28px); }
@@ -57,7 +58,7 @@ kbd.mouth { background: #ffc0cf; }
 .dreaming .hints, .dreaming #mischief, .dreaming .actions { display: none; }
 /* гульня ўдваіх */
 #friend, #hush, .guest #scene, .guest #duet, .guest #tidy, .guest #time { display: none; }
-.guest #friend { position: fixed; inset: 0; display: block; width: 100%; height: 100%; object-fit: fill; background: #171631; cursor: grab; touch-action: none; }
+.guest #friend { position: fixed; inset: 0; display: block; width: 100%; height: 100%; object-fit: fill; background: #171631; touch-action: none; }
 .guest:not(.playing) :is(.hints, #mischief, .actions, #dream, #sleep, .speech) { display: none; }
 [data-mine='marusia'] #timka, [data-mine='timka'] #marusia { display: none; }
 [data-mine='marusia'] #dream .timka, [data-mine='timka'] #dream .marusia { display: none; }

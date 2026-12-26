@@ -43,9 +43,12 @@ describe('рух катоў', () => {
     expect([nextActivity('stand'), nextActivity('sit'), nextActivity('belly')]).toEqual(['sit', 'belly', 'stand']);
     expect(walk(createCatState(0, 3.6, 0, 'belly'), 1, 0, 0.1).activity).toBe('stand');
   });
-  it('чытае стрэлкі, а літары ката не рухаюць', () => {
-    const {x, z} = readDirection(new Set(['ArrowUp', 'ArrowRight', 'KeyA']));
+  it.each([['WASD', 'KeyW', 'KeyD'], ['стрэлкі', 'ArrowUp', 'ArrowRight'], ['іх разам', 'KeyW', 'ArrowRight']])('чытае %s', (_, up, right) => {
+    const {x, z} = readDirection(new Set([up, right]));
     expect([x, z]).toEqual([expect.closeTo(Math.SQRT1_2), expect.closeTo(-Math.SQRT1_2)]);
-    expect(readDirection(new Set(['KeyW']))).toEqual({x: 0, z: 0});
+  });
+  it('дзве клавішы аднаго кірунку не паскараюць, а астатнія ката не рухаюць', () => {
+    expect(readDirection(new Set(['KeyW', 'ArrowUp']))).toEqual({x: 0, z: -1});
+    expect(readDirection(new Set(['KeyQ', 'Space', 'KeyC']))).toEqual({x: 0, z: 0});
   });
 });

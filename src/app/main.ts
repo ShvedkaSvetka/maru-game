@@ -5,7 +5,7 @@ import type {CatName} from '../features/art-style';
 import {canSwat, createCat, createCatState, createSleepingCat, fightBack, goToBed, isOnItsOwn, knock, leap, listenKeys, readDirection, rouse, speedOf, stepLife} from '../features/cat-movement';
 import type {Bed, Cat, Input} from '../features/cat-movement';
 import {createNeeds} from '../features/cat-needs';
-import {createCatCamera, createHomeCamera, easeGlance, followHeading, lookAt, pitchOf, steer} from '../features/cat-view';
+import {createCatCamera, createHomeCamera, dragLook, easeGlance, followHeading, lookAt, pitchOf, steer} from '../features/cat-view';
 import type {CatShot, Look, Stage, Steering} from '../features/cat-view';
 import {createCuriosities} from '../features/curiosities';
 import type {Speaker, Visitor} from '../features/curiosities';
@@ -181,7 +181,11 @@ const resetLook = () => {
   for (const name of NAMES) Object.assign(looks[name], {yaw: 0, pitch: 0});
 };
 const cameraButton = document.querySelector<HTMLButtonElement>('#camera')!;
-const showLabel = () => (cameraButton.textContent = `${VIEWS[VIEWS[view].next].label} (C)`);
+const showLabel = () => {
+  cameraButton.textContent = `${VIEWS[VIEWS[view].next].label} (C)`;
+  // курсор-далонь толькі там, дзе мышшу круцяць кватэру
+  document.body.dataset.view = view;
+};
 const switchCamera = () => {
   view = VIEWS[view].next;
   resetLook();
@@ -246,8 +250,9 @@ const paws = forEachCat<Paw | null>(() => null);
 const teeth = new Set<CatName>();
 const jumps = new Set<CatName>();
 const press = (name: CatName, action: Action) => {
-  if (action === 'act') acts.add(name);
-  else if (action === 'paw') paws[name] = 'left';
+  if (action === 'sit') acts.add(name);
+  else if (action === 'leftPaw') paws[name] = 'left';
+  else if (action === 'rightPaw') paws[name] = 'right';
   else if (action === 'mouth') teeth.add(name);
   else jumps.add(name);
 };
@@ -317,9 +322,9 @@ const swing = (name: CatName, paw: Paw, target: Target | null) => {
   // у бойцы глядзіць у вочы, а не на лапу
   if (at) watched[name] = {at: isCat && cats[other(name)].life.kind !== 'asleep' ? {...at, y: at.y + 0.12} : at, left: WATCH_TIME, isCat, isAbove: target?.kind === 'extra' && target.isLow};
 };
-/** Лапу выбірае гулец. Правая лапа — на клавішы «сесці», таму без рэчы побач кот сядае. */
+/** Лапу выбірае гулец. Калі побач нічога няма, кот махае ў паветры. */
 const readPaw = (name: CatName) => {
-  const paw = paws[name] ?? (acts.has(name) && targets[name].right ? 'right' : null);
+  const paw = paws[name];
   const {life, motion} = cats[name];
   // соннага ката або таго, хто ідзе спаць, клавіша лапы проста будзіць
   if (paw && (life.kind === 'asleep' || life.kind === 'going')) return true;
@@ -562,7 +567,7 @@ const stepSleep = () => {
 const DREAMT: Record<DreamName, string> = {wawel: 'У сне злоўлена мышак', space: 'У сне злоўлена прышэльцаў', warsaw: 'У сне злоўлена дзікоў'};
 /** Адзін крок сну. Кватэра ў гэты час стаіць нерухома. */
 const stepDream = () => {
-  const wishes = forEachCat((name): Wish => ({...readKeys(name), jump: jumps.has(name), paw: paws[name] !== null || acts.has(name), hiss: teeth.has(name)}));
+  const wishes = forEachCat((name): Wish => ({...readKeys(name), jump: jumps.has(name), paw: paws[name] !== null, hiss: teeth.has(name)}));
   acts.clear();
   jumps.clear();
   teeth.clear();
@@ -692,9 +697,7 @@ const fullScreen = () => ({x: 0, y: 0, width: innerWidth, height: innerHeight});
 // мыш: агледзецца вакол, не паварочваючы ката; зверху — павярнуць кватэру
 let dragged: CatName | null = null;
 const turnLook = (name: CatName, x: number, y: number) => {
-  const look = looks[name];
-  look.yaw = angleTo(0, look.yaw + x * 0.005);
-  look.pitch = Math.min(1, Math.max(-0.9, look.pitch + y * 0.004));
+  Object.assign(looks[name], dragLook(looks[name], x, y));
 };
 canvas.addEventListener('pointerdown', (event) => {
   if (!event.isPrimary || dreams.now) return;

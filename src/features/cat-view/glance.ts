@@ -15,6 +15,12 @@ export const lookAt = (eye: Spot, yaw: number, at: Spot, tilt = 0): Look => {
   };
 };
 
+/** Позірк ідзе за мышшу, як у большасці гульняў: управа — глядзім управа, уніз — уніз. */
+export const dragLook = ({yaw, pitch}: Look, x: number, y: number): Look => ({
+  yaw: angleTo(0, yaw - x * 0.005),
+  pitch: Math.min(1, Math.max(-0.9, pitch + y * 0.004)),
+});
+
 /** Плаўна вядзе позірк да мэты; без мэты вяртае яго наперад. */
 export const easeGlance = (glance: Look, goal: Look | null, dt: number): Look => {
   const ease = 1 - Math.exp(-dt * (goal ? 11 : 4.5));
