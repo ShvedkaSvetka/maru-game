@@ -1,5 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/app/start.ts!", "src/features/art-style/cats/draw-cats.mjs"],
-  "project": ["src/**/*.{ts,js,mjs}!", "!src/**/*.test.ts!", "!src/**/*.mjs!", "*.config.js"]
+  "entry": ["src/app/start.ts!"],
+  "project": ["src/**/*.{ts,js,mjs}!", "!src/**/*.test.ts!", "*.config.js"]
 }

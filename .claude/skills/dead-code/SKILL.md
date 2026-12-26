@@ -62,7 +62,7 @@ What the leads usually mean:
 | Field that is "never read, but the name appears inside a string" | Often alive: shader uniforms (`uGaze`) and lookup tables work this way. Read the string |
 | `no-unnecessary-condition` | Often a useful guard. TypeScript trusts array indexes and does not see changes made in callbacks. Report it only if you can explain why the branch can't run |
 | Side effects | `const x = start()` may have an unused `x` and a needed `start()`. Keep the call |
-| Image used only by `preview.html` or `draw-cats.mjs` | The game doesn't use it, a manual tool does: Potentially Unused |
+| Image or file used only by a script or page that people run by hand | The game doesn't use it, a manual tool does: Potentially Unused |
 
 Also read the files in scope for what no tool sees: branches for states that no longer exist, parameters that always get the same value, features created but never triggered.
 
