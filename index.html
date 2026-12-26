@@ -4,16 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Маруся і Цімка</title>
-    <script type="module" crossorigin src="./assets/index-DV6nMaao.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DkaJtiVF.css">
+    <script type="module" crossorigin src="./assets/index-DBS0B3QF.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BY9-r27R.css">
   </head>
   <body>
     <canvas id="scene" aria-label="Навагодняя кватэра вачыма ката"></canvas>
     <video id="friend" muted autoplay playsinline aria-label="Кватэра вачыма вашага ката"></video>
     <p id="hush" hidden>Гульня чакае: сябар згарнуў акно або звязь прапала</p>
     <div class="hints">
-      <p id="marusia"><b>Маруся</b> <span>бегчы</span> <kbd>↑</kbd><kbd>↓</kbd> <span>паварот</span> <kbd>←</kbd><kbd>→</kbd> <span>скачок</span> <kbd>Shift справа</kbd> <span>лапы</span> <kbd class="left">/</kbd><kbd class="right">Enter</kbd> <span>зубы</span> <kbd class="mouth">L</kbd> <span>сесці</span> <kbd>Enter</kbd> <em>спіць</em></p>
-      <p id="timka"><b>Цімка</b> <span>бегчы</span> <kbd>↑</kbd><kbd>↓</kbd> <span>паварот</span> <kbd>←</kbd><kbd>→</kbd> <span>скачок</span> <kbd>Shift справа</kbd> <span>лапы</span> <kbd class="left">/</kbd><kbd class="right">Enter</kbd> <span>зубы</span> <kbd class="mouth">L</kbd> <span>сесці</span> <kbd>Enter</kbd> <em>спіць</em></p>
+      <p id="marusia"><b>Маруся</b> <span>бегчы</span> <kbd>W</kbd><kbd>S</kbd> <span>паварот</span> <kbd>A</kbd><kbd>D</kbd> <span>скачок</span> <kbd>Space</kbd> <span>лапы</span> <kbd class="left">Q</kbd><kbd class="right">E</kbd> <span>зубы</span> <kbd class="mouth">F</kbd> <span>сесці</span> <kbd>X</kbd> <em>спіць</em></p>
+      <p id="timka"><b>Цімка</b> <span>бегчы</span> <kbd>W</kbd><kbd>S</kbd> <span>паварот</span> <kbd>A</kbd><kbd>D</kbd> <span>скачок</span> <kbd>Space</kbd> <span>лапы</span> <kbd class="left">Q</kbd><kbd class="right">E</kbd> <span>зубы</span> <kbd class="mouth">F</kbd> <span>сесці</span> <kbd>X</kbd> <em>спіць</em></p>
+      <p id="owner"><b>Хазяйка</b> <span>хадзіць</span> <kbd>W</kbd><kbd>S</kbd> <span>паварот</span> <kbd>A</kbd><kbd>D</kbd> <span>справы побач</span> <kbd class="left">Q</kbd><kbd class="right">E</kbd> <span>устаць</span> <kbd>W</kbd></p>
     </div>
     <section id="mischief">
       <p>Хазяйка <b data-state></b>, <span data-doing></span></p>
@@ -59,7 +60,7 @@
       <p class="catch"><span data-prey></span> <b data-caught></b></p>
       <p class="bar" aria-hidden="true"><i data-left-bar></i></p>
       <p class="left" data-left></p>
-      <p class="keys"><b class="marusia">Маруся</b><b class="timka">Цімка</b> <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> <span data-moves></span> <kbd>Shift справа</kbd> <span data-jump></span> <kbd>/</kbd><kbd>Enter</kbd> <span>лапа</span> <i data-mouth hidden><kbd>L</kbd> <span></span></i></p>
+      <p class="keys"><b class="marusia">Маруся</b><b class="timka">Цімка</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span data-moves></span> <kbd>Space</kbd> <span data-jump></span> <kbd>Q</kbd><kbd>E</kbd> <span>лапа</span> <i data-mouth hidden><kbd>F</kbd> <span></span></i></p>
       <p class="tip" data-tip hidden></p>
     </section>
     <div id="veil" aria-hidden="true"></div>
@@ -88,7 +89,36 @@
         <button type="button" data-copy>Скапіяваць</button>
       </div>
     </section>
+    <dialog id="notes" aria-labelledby="notes-title">
+      <h2 id="notes-title">Нататкі</h2>
+      <ul></ul>
+      <form>
+        <label>Новая нататка <textarea rows="2" required></textarea></label>
+        <p data-note role="status"></p>
+        <div class="row"><button type="submit">Прычапіць</button><button type="button" data-close>Адысці (Esc)</button></div>
+      </form>
+    </dialog>
+    <dialog id="computer" aria-label="Кампутар" tabindex="-1">
+      <div class="desktop" data-desktop>
+        <button type="button" class="app" data-open-chrome><i class="chrome" aria-hidden="true"></i>Хром</button>
+        <button type="button" class="app" data-open-report><i class="paper" aria-hidden="true"></i>Справаздача</button>
+      </div>
+      <section class="window" data-chrome aria-label="Хром" hidden>
+        <header><b data-tab>Новая ўкладка</b><button type="button" data-hide aria-label="Згарнуць Хром">×</button></header>
+        <form class="address" data-search><button type="button" data-back aria-label="Назад">←</button><input data-address aria-label="Адрас ці пошук" placeholder="Адрас ці пошук" autocomplete="off" spellcheck="false" /><button type="submit">Адкрыць</button></form>
+        <nav aria-label="Закладкі"><button type="button" data-mark="21vek">21vek.by</button><button type="button" data-mark="garfield">garfield.by</button><button type="button" data-mark="weather">Надвор'е ў Кракаве</button></nav>
+        <div class="page" data-page></div>
+      </section>
+      <section class="window" data-report aria-label="Справаздача" hidden>
+        <header><b>Справаздача па працы</b><button type="button" data-hide aria-label="Згарнуць справаздачу">×</button></header>
+        <textarea data-text aria-label="Тэкст справаздачы" maxlength="4000" placeholder="За гэты тыдзень я…"></textarea>
+        <footer><p data-words></p><button type="button" data-send>Здаць начальніку</button></footer>
+        <p class="answer" data-answer role="status"></p>
+      </section>
+      <button type="button" class="leave" data-close>Устаць з-за кампутара (Esc)</button>
+    </dialog>
     <div class="actions">
+      <div id="who" role="group" aria-label="Кім гуляць"><button type="button" data-hero="marusia">Маруся</button><button type="button" data-hero="timka">Цімка</button><button type="button" data-hero="owner">Хазяйка</button></div>
       <button id="duet" type="button">Гуляць удваіх</button>
       <button id="trade" type="button">Памяняць ката</button>
       <button id="tidy" type="button">Прыбраць усё (R)</button>
