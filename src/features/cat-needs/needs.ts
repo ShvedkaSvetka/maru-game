@@ -5,7 +5,8 @@ import type {CatName} from '../art-style';
 import type {Bed} from '../cat-movement';
 import type {Stage} from '../cat-view';
 import type {Extra, Noise, Paw} from '../mischief';
-import {createBowls, createLitter} from './props';
+import {createFloorMess, FLOOR_SPOTS} from './floor';
+import {createBowls, createLitter, PORTIONS} from './props';
 
 export type Need = 'drink' | 'eat' | 'pee' | 'poo';
 const NEEDS: readonly Need[] = ['drink', 'eat', 'pee', 'poo'];
@@ -26,7 +27,7 @@ export const PAUSE = 15;
 const DIG_TIME = 1.7;
 
 /** Месца, дзе кот есць, п'е ці робіць свае справы. */
-export type NeedPlace = Bed & {need: Need; view: Stage};
+export type NeedPlace = Bed & {need: Need; view?: Stage};
 type Kind = 'drink' | 'eat' | 'toilet';
 const kindOf = (need: Need): Kind => (need === 'pee' || need === 'poo' ? 'toilet' : need);
 
@@ -36,6 +37,7 @@ const LITTER_PLACES = LITTERS.map(({minX, maxX, minZ, maxZ}, i) => {
   // у ваннай морда да дзвярэй, у гардэробнай — таксама
   return {name: 'у латку', place: {x, y: LITTER_TOP, z}, heading: i ? Math.PI / 2 : -Math.PI / 2, pose: 'squat' as const, view: {at: {x, y: 0.24, z}, angle: i ? -2.2 : 2.2, pitch: 0.45, distance: 1.15}};
 });
+const FLOOR_PLACES = FLOOR_SPOTS.map((at, i) => ({name: 'на падлозе', place: {...at, y: 0}, heading: i, pose: 'squat' as const}));
 const PLACES = {eat: bowlPlace(BOWLS.food, 'каля міскі'), drink: bowlPlace(BOWLS.water, 'каля міскі')};
 
 const WORDS: Record<Kind, {wants: string; goes: string; does: string; says: string}> = {
@@ -44,23 +46,38 @@ const WORDS: Record<Kind, {wants: string; goes: string; does: string; says: stri
   toilet: {wants: 'хоча ў туалет: латкі ў ваннай і гардэробнай', goes: 'ідзе ў туалет', does: 'у туалеце', says: 'Трэба ў латок!'},
 };
 
+/** Чым хазяйка можа заняцца: id пасля вяртаецца ў finish. */
+export type Care = {id: string; at: Point; isCare: true; isUrgent?: boolean};
+
 /** isBusy — кот з хазяйкай, б'ецца або гуляе: патрэба пачакае. isAwake — не спіць і не ідзе спаць. isThere — ужо стаў каля міскі ці ў латок, isComing — ідзе туды. */
 export type NeedyCat = {name: CatName; position: Point; heading: number; height: number; isBusy: boolean; isAwake: boolean; isThere: boolean; isComing: boolean};
-type State = {left: Record<Need, number>; wanted: Need | null; litter: number; spent: number; wasAwake: boolean; status: string; tick: number; digs: number; /** Яго паслаў гулец: такі кот не чакае чаргі. */ isCalled: boolean; isGoing: boolean};
+type State = {left: Record<Need, number>; wanted: Need | null; litter: number; /** Месца на падлозе, калі латкі поўныя. */ spot: number | null; spent: number; wasAwake: boolean; status: string; tick: number; digs: number; /** Яго паслаў гулец: такі кот не чакае чаргі. */ isCalled: boolean; isGoing: boolean};
 
 type World = {
   hit: (noise: Noise, force: number) => void;
   say: (name: CatName, words: string) => void;
+  /** Кот зрабіў свае справы на падлозе. */
+  onMess: (name: CatName) => void;
   /** Кот заграбае лапай пясок у гэтым месцы. */
   dig: (name: CatName, paw: Paw, at: Point & {y: number}) => void;
 };
 
 /** Час ад часу каты хочуць піць, есці і ў туалет. Гулец можа адвесці ката сам, інакш той пойдзе без яго. */
-export const createNeeds = ({hit, say, dig}: World) => {
+export const createNeeds = ({hit, say, dig, onMess}: World) => {
   const object = new Group();
   const litters = [createLitter(LITTERS[0], -1, '#6f8fa6'), createLitter(LITTERS[1], 1, '#a06f7c')];
-  object.add(createBowls(), ...litters.map((litter) => litter.object));
-  const create = (name: CatName): State => ({left: {...FIRST[name]}, wanted: null, litter: name === 'marusia' ? 0 : 1, spent: 0, wasAwake: false, status: '', tick: 0, digs: 0, isCalled: false, isGoing: false});
+  const bowls = createBowls();
+  const floor = createFloorMess();
+  object.add(bowls.object, floor.object, ...litters.map((litter) => litter.object));
+  const portions = {eat: PORTIONS, drink: PORTIONS};
+  const pour = (need: 'eat' | 'drink', left: number) => {
+    portions[need] = left;
+    bowls.show(need, left);
+  };
+  /** Міска пустая: кот чакае, пакуль яе напоўняць. */
+  const isEmpty = (need: Need) => (need === 'eat' || need === 'drink') && portions[need] === 0;
+  const isOverfull = () => litters.every(({isFull}) => isFull);
+  const create = (name: CatName): State => ({left: {...FIRST[name]}, wanted: null, litter: name === 'marusia' ? 0 : 1, spot: null, spent: 0, wasAwake: false, status: '', tick: 0, digs: 0, isCalled: false, isGoing: false});
   const states: Record<CatName, State> = {marusia: create('marusia'), timka: create('timka')};
   const called = new Set<CatName>();
   let cats: readonly NeedyCat[] = [];
@@ -72,16 +89,22 @@ export const createNeeds = ({hit, say, dig}: World) => {
   const want = ({name, position}: NeedyCat, need: Need) => {
     const state = states[name];
     Object.assign(state, {wanted: need, spent: 0, digs: 0, tick: 0});
-    if (kindOf(need) !== 'toilet') return;
-    // бліжэйшы латок, у якім не сядзіць другі кот
+    if (kindOf(need) === 'toilet') pickLitter(name, position);
+  };
+  /** Бліжэйшы няпоўны латок, у якім не сядзіць другі кот. Калі поўныя абодва — чыстае месца на падлозе. */
+  const pickLitter = (name: CatName, position: Point) => {
+    const state = states[name];
     const friend = states[name === 'marusia' ? 'timka' : 'marusia'];
-    const taken = friend.wanted && kindOf(friend.wanted) === 'toilet' ? friend.litter : -1;
-    [state.litter] = [0, 1].filter((i) => i !== taken).sort((a, b) => distance(position, LITTER_PLACES[a].place) - distance(position, LITTER_PLACES[b].place));
+    const isTaken = friend.wanted !== null && kindOf(friend.wanted) === 'toilet';
+    const nearest = (places: readonly {place: Point}[], isOk: (i: number) => boolean) => places.map((_, i) => i).filter(isOk).sort((a, b) => distance(position, places[a].place) - distance(position, places[b].place))[0];
+    const {dirty} = floor;
+    state.spot = isOverfull() ? nearest(FLOOR_PLACES, (i) => !dirty.includes(i) && !(isTaken && friend.spot === i)) ?? nearest(FLOOR_PLACES, () => true) : null;
+    if (state.spot === null) state.litter = nearest(LITTER_PLACES, (i) => !litters[i].isFull && !(isTaken && friend.spot === null && friend.litter === i)) ?? nearest(LITTER_PLACES, (i) => !litters[i].isFull);
   };
   const placeOf = (name: CatName): NeedPlace | null => {
-    const {wanted, litter} = states[name];
-    if (!wanted || (turn !== name && !states[name].isCalled)) return null;
-    const place = wanted === 'eat' || wanted === 'drink' ? PLACES[wanted] : LITTER_PLACES[litter];
+    const {wanted, litter, spot} = states[name];
+    if (!wanted || isEmpty(wanted) || (turn !== name && !states[name].isCalled)) return null;
+    const place = wanted === 'eat' || wanted === 'drink' ? PLACES[wanted] : spot === null ? LITTER_PLACES[litter] : FLOOR_PLACES[spot];
     return {...place, entrances: [place.place], isInvite: true, patience: PATIENCE, need: wanted};
   };
 
@@ -89,7 +112,7 @@ export const createNeeds = ({hit, say, dig}: World) => {
   const rank = ({isComing, isThere, isAwake, isBusy}: NeedyCat) => (isComing || isThere ? 0 : isBusy ? 3 : isAwake ? 2 : 1);
   const passTurn = (dt: number) => {
     rest = Math.max(0, rest - dt);
-    const [first] = cats.filter(({name}) => states[name].wanted).sort((a, b) => rank(a) - rank(b) || Number(b.name === turn) - Number(a.name === turn));
+    const [first] = cats.filter(({name}) => states[name].wanted && !isEmpty(states[name].wanted!)).sort((a, b) => rank(a) - rank(b) || Number(b.name === turn) - Number(a.name === turn));
     turn = first && (rest === 0 || rank(first) === 0) ? first.name : null;
   };
 
@@ -107,15 +130,48 @@ export const createNeeds = ({hit, say, dig}: World) => {
     }
     if (state.spent > TAKES[need] - DIG_TIME + state.digs * 0.75 && state.digs < 2) {
       const {position, heading, name} = cat;
-      dig(name, state.digs ? 'left' : 'right', {x: position.x + Math.sin(heading) * 0.24, y: LITTER_TOP, z: position.z + Math.cos(heading) * 0.24});
+      dig(name, state.digs ? 'left' : 'right', {x: position.x + Math.sin(heading) * 0.24, y: state.spot === null ? LITTER_TOP : 0.01, z: position.z + Math.cos(heading) * 0.24});
       hit('scratch', 1);
       state.digs++;
     }
   };
 
+  /** Кот усё зрабіў: у місцы стала менш, а латок ці падлога бруднейшыя. */
+  const use = ({name, heading}: NeedyCat, need: Need) => {
+    const {litter, spot} = states[name];
+    if (need === 'eat' || need === 'drink') return pour(need, Math.max(0, portions[need] - 1));
+    if (spot === null) return litters[litter].soil(need === 'poo');
+    floor.soil(spot, need === 'poo', heading);
+    onMess(name);
+  };
+  const wishOf = (need: Need) => {
+    if (isEmpty(need)) return need === 'eat' ? 'хоча есці, а міска пустая' : 'хоча піць, а міска пустая';
+    if (kindOf(need) !== 'toilet' || litters.every(({isFull}) => !isFull)) return WORDS[kindOf(need)].wants;
+    return isOverfull() ? 'хоча ў туалет, а латкі поўныя' : `хоча ў туалет: чысты латок ${litters[0].isFull ? 'у гардэробнай' : 'у ваннай'}`;
+  };
+  const isNearAny = (at: Point) => cats.some(({isThere, position}) => isThere && distance(position, at) < 0.45);
+
   return {
     object,
     placeOf,
+    /** Што трэба зрабіць хазяйцы, самае важнае першым. */
+    get jobs(): Care[] {
+      const all: Care[] = [
+        ...floor.dirty.map((i) => ({id: `floor:${i}`, at: FLOOR_SPOTS[i], isCare: true as const, isUrgent: true})),
+        ...([['eat', 'food'], ['drink', 'water']] as const).filter(([need]) => portions[need] <= 1).sort(([a], [b]) => portions[a] - portions[b]).map(([, id]) => ({id, at: BOWLS[id], isCare: true as const})),
+        ...LITTER_PLACES.map(({place}, i) => ({id: `litter:${i}`, at: place, isCare: true as const})).filter((_, i) => litters[i].isFull),
+      ];
+      // пакуль там кот, яна пачакае
+      return all.filter(({at}) => !isNearAny(at));
+    },
+    /** Хазяйка зрабіла гэтую справу. */
+    finish: (id: string) => {
+      const [kind, index] = id.split(':');
+      if (kind === 'food') pour('eat', PORTIONS);
+      else if (kind === 'water') pour('drink', PORTIONS);
+      else if (kind === 'litter') litters[Number(index)].clean();
+      else if (kind === 'floor') floor.clean(Number(index));
+    },
     /** Што кот робіць ці хоча, для падказкі ўверсе. */
     statusOf: (name: CatName) => states[name].status,
     /** Кот паеў не са сваёй міскі. */
@@ -143,9 +199,10 @@ export const createNeeds = ({hit, say, dig}: World) => {
       const isNear = (at: Point) => distance(at, cat.position) < 0.6 && !cats.some((other) => other !== cat && other.isThere && distance(other.position, at) < 0.4);
       const {left} = states[name];
       return {
-        teeth: ([['eat', BOWLS.food, 'паесці'], ['drink', BOWLS.water, 'папіць вады']] as const).filter(([, at]) => isNear(at)).sort(([, a], [, b]) => distance(a, cat.position) - distance(b, cat.position))
+        teeth: ([['eat', BOWLS.food, 'паесці'], ['drink', BOWLS.water, 'папіць вады']] as const).filter(([need, at]) => isNear(at) && !isEmpty(need)).sort(([, a], [, b]) => distance(a, cat.position) - distance(b, cat.position))
           .map(([need, at, label]) => ({at: {...at, y: 0.13}, radius: BOWLS.radius, label, act: go(need)})),
-        paw: LITTER_PLACES.filter(({place}) => isNear(place)).map(({place}) => ({at: {...place, y: LITTER_TOP}, radius: 0.16, label: 'схадзіць у туалет', act: go(left.poo < left.pee ? 'poo' : 'pee')})),
+        // калі поўныя абодва, кот пойдзе некуды побач
+        paw: LITTER_PLACES.filter(({place}, i) => isNear(place) && (isOverfull() || !litters[i].isFull)).map(({place}) => ({at: {...place, y: LITTER_TOP}, radius: 0.16, label: isOverfull() ? 'латок поўны: зрабіць на падлозе' : 'схадзіць у туалет', act: go(left.poo < left.pee ? 'poo' : 'pee')})),
       };
     },
     /** Вяртае катоў, якія ўсё зрабілі: wasAwake — застаецца стаяць, інакш ідзе спаць. */
@@ -155,9 +212,10 @@ export const createNeeds = ({hit, say, dig}: World) => {
       for (const cat of cats) {
         const state = states[cat.name];
         for (const need of NEEDS) state.left[need] -= dt;
-        if (!state.wanted && !cat.isBusy) {
-          const [next] = NEEDS.filter((need) => state.left[need] <= 0).sort((a, b) => state.left[a] - state.left[b]);
-          if (next) {
+        // міска пустая — тым часам зробіць нешта іншае
+        if ((!state.wanted || isEmpty(state.wanted)) && !cat.isBusy && !cat.isThere) {
+          const [next] = NEEDS.filter((need) => state.left[need] <= 0).sort((a, b) => Number(isEmpty(a)) - Number(isEmpty(b)) || state.left[a] - state.left[b]);
+          if (next && next !== state.wanted) {
             want(cat, next);
             if (cat.isAwake) say(cat.name, WORDS[kindOf(next)].says);
           }
@@ -168,15 +226,17 @@ export const createNeeds = ({hit, say, dig}: World) => {
         }
         const words = WORDS[kindOf(state.wanted)];
         const isGoing = cat.isComing || cat.isThere;
+        // пакуль кот чакаў, латкі маглі напоўніцца ці стаць чыстымі
+        if (!isGoing && kindOf(state.wanted) === 'toilet') pickLitter(cat.name, cat.position);
         // гулец сам адвёў ката: далей ён зноў чакае чаргі
         if (state.isGoing && !isGoing) state.isCalled = false;
         state.isGoing = isGoing;
-        state.status = cat.isThere ? words.does : cat.isComing ? words.goes : cat.isBusy ? '' : words.wants;
+        state.status = cat.isThere ? words.does : cat.isComing ? words.goes : cat.isBusy ? '' : wishOf(state.wanted);
         if (!cat.isThere && !cat.isComing) state.wasAwake = cat.isAwake;
         if (!cat.isThere) continue;
         serve(cat, dt);
         if (state.spent < TAKES[state.wanted]) continue;
-        if (kindOf(state.wanted) === 'toilet') litters[state.litter].soil(state.wanted === 'poo');
+        use(cat, state.wanted);
         state.left[state.wanted] = EVERY[state.wanted];
         Object.assign(state, {wanted: null, spent: 0, status: '', isCalled: false, isGoing: false});
         rest = PAUSE;
@@ -185,6 +245,11 @@ export const createNeeds = ({hit, say, dig}: World) => {
       passTurn(dt);
       return done;
     },
-    tidy: () => litters.forEach((litter) => litter.clean()),
+    tidy: () => {
+      litters.forEach((litter) => litter.clean());
+      floor.clear();
+      pour('eat', PORTIONS);
+      pour('drink', PORTIONS);
+    },
   };
 };

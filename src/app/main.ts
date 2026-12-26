@@ -15,14 +15,14 @@ import {createFishSoup} from '../features/fish-soup';
 import type {Cook} from '../features/fish-soup';
 import {createHud, createMischief, createSounds} from '../features/mischief';
 import type {Bite, Paw, Prankster, Target} from '../features/mischief';
-import {createDesk, createOwner, createOwnerBody, createOwnerFigure, DESK_VIEW, inviteOf, isDoorHeld, isDressed, isOut, stepDesk, stepOwner, takeFish, TIDYING} from '../features/owner';
-import type {Errand, Stroke} from '../features/owner';
+import {CHORE, createDesk, createOwner, createOwnerBody, createOwnerFigure, DESK_VIEW, inviteOf, isDoorHeld, isDressed, isOut, stepDesk, stepOwner, takeFish, TIDYING} from '../features/owner';
+import type {Errand, Job, Stroke} from '../features/owner';
 import {createDecor, createNewYear} from '../features/new-year';
 import {createSurprises} from '../features/surprises';
 import {actionOf, createPanel, createParty, lensOf} from '../features/together';
 import type {Action, Sign} from '../features/together';
 import {angleTo} from '../shared/angle';
-import type {Obstacle} from '../shared/collision';
+import type {Obstacle, Point} from '../shared/collision';
 import {HUD_KEYS} from './hud-keys';
 import {createQuality} from './quality';
 import type {Table} from './table';
@@ -123,7 +123,7 @@ const curiosities = createCuriosities({doors: apartment.doors, hit: sounds.hit, 
   },
 });
 /** Есці, піць і ў туалет. */
-const needs = createNeeds({hit: sounds.hit, say: speak, dig: (name, paw, at) => models[name].swipe(paw, at)});
+const needs = createNeeds({hit: sounds.hit, say: speak, dig: (name, paw, at) => models[name].swipe(paw, at), onMess: () => mischief.annoy('floor')});
 /** Падарункі, цягнік, снежны шар, каляндар, снегавік, хлопушкі, стравы і мішура. */
 const newYear = createNewYear({hit: sounds.hit, annoy: mischief.annoy, say: speak, addToy: mischief.add, onEat: (name) => needs.feed(name), lamps: apartment.lamps, isMouthFull: (name) => mischief.isMouthFull(name) || soup.isHeld(name)});
 /** Выпадковае: сонечны зайчык і салют. */
@@ -228,7 +228,7 @@ const tidy = () => {
   surprises.tidy();
   dreams.tidy();
   soups = 0;
-  owner = {...owner, dish: null};
+  owner = {...owner, dish: null, chore: null, worked: 0, isRaging: false};
 };
 tidyButton.addEventListener('click', () => { tidy(); tidyButton.blur(); });
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!;
@@ -441,8 +441,34 @@ const stepNeeds = () => {
     if (curiosities.isLidOpen && life.kind === 'awake' && curiosities.isPerched(name) && position.x > PERCH.x + 0.06) cats[name] = leap(cats[name], PERCH, PERCH.heading);
   }
 };
-const DOING: Record<Errand, string> = {work: 'працуе', table: 'накрывае на стол', meal: 'есць', tv: 'глядзіць тэлявізар', door: 'сустракае госця', sink: 'закрывае кран', cook: 'варыць уху', walk: 'збіраецца на шпацыр'};
-const nameDoing = () => (isOut(owner.walk) ? 'на шпацыры' : owner.mess !== null ? (owner.mess < TIDYING.scold ? 'сварыцца за рэчы на стале' : 'збірае рэчы са стала') : owner.walk.stage === 'undress' ? 'вярнулася дадому' : DOING[owner.errand]);
+const DOING: Record<Errand, string> = {work: 'працуе', table: 'накрывае на стол', meal: 'есць', tv: 'глядзіць тэлявізар', door: 'сустракае госця', sink: 'закрывае кран', cook: 'варыць уху', walk: 'збіраецца на шпацыр', chore: 'прыбірае'};
+/** Хатнія справы па першым слове id. */
+const CHORES: Record<string, {does: string; says: string}> = {food: {does: 'насыпае корм', says: 'Зараз насыплю корму'}, water: {does: 'мяняе ваду', says: 'Памяняю вадзічку'}, litter: {does: 'чысціць латок', says: 'Пачышчу латок'}, floor: {does: 'выцірае падлогу', says: 'Ой, хто гэта зрабіў?!'}, mess: {does: 'прыбірае за катамі', says: ''}};
+const choreOf = (id: string) => CHORES[id.split(':')[0]];
+const nameDoing = () => (isOut(owner.walk) ? 'на шпацыры' : owner.mess !== null ? (owner.mess < TIDYING.scold ? 'сварыцца за рэчы на стале' : 'збірае рэчы са стала') : owner.walk.stage === 'undress' ? 'вярнулася дадому' : owner.errand === 'chore' && owner.chore ? choreOf(owner.chore.id).does : DOING[owner.errand]);
+/** Столькі метраў вакол сябе яна прыбірае за адзін раз. */
+const SWEEP = 1.1;
+const messJob = (at: Point): Job => ({id: `mess:${at.x.toFixed(1)}:${at.z.toFixed(1)}`, at, isCare: false});
+const listJobs = (): Job[] => {
+  const {litter} = newYear;
+  return [...needs.jobs, ...mischief.messes.map(messJob), ...(litter ? [messJob(litter)] : [])];
+};
+/** Яна пачала або зрабіла хатнюю справу. */
+const followChore = (before: typeof owner) => {
+  const {chore, worked, isRaging} = owner;
+  if (isRaging && !before.isRaging) speak('owner', 'Ну ўсё! Што вы тут нарабілі?!');
+  else if (chore && chore !== before.chore && !isRaging) speak('owner', choreOf(chore.id).says);
+  else if (before.isRaging && !isRaging && !isOut(owner.walk)) speak('owner', 'Фух, чыста');
+  if (!chore || chore !== before.chore || worked < CHORE.done || before.worked >= CHORE.done) return;
+  needs.finish(chore.id);
+  if (!chore.id.startsWith('mess')) sounds.hit(chore.id === 'food' ? 'crunch' : chore.id === 'water' ? 'lap' : chore.id.startsWith('litter') ? 'scratch' : 'cloth', 1.5);
+  else {
+    mischief.clean(chore.at, SWEEP);
+    newYear.sweep(chore.at, SWEEP);
+  }
+  // прыбірае і супакойваецца
+  if (isRaging) mischief.soothe(3);
+};
 /** Рыбка трапляе ад ката да хазяйкі, а потым у каструлю. */
 const cookOf = (): Cook => ({position: owner.position, canTake: !isOut(owner.walk), isAtStove: owner.place === 'cook' && owner.errand === 'cook'});
 const stepSoup = (pranksters: readonly Prankster[]) => {
@@ -610,15 +636,17 @@ const simulate = () => {
     speak('owner', 'Ой, ты да мяне?');
   }
   const wasCooking = owner.dish?.stage === 'cook';
+  const before = owner;
   const {walk, mess} = owner;
   const hasFallen = stepFallen();
-  owner = stepOwner(owner, {hasFallen, isDeskMessy: mischief.isDeskMessy, door: apartment.doors.entrance.share, isKeyboardTaken: desk.on !== null || !keyboard, cats: NAMES.map((name) => ({name, ...cats[name].motion.position, y: cats[name].height, isStill: isStill(name) && curiosities.pet !== name, isGuest: isGuest(name), isIdle: isOnItsOwn(cats[name])})), anger: mischief.mood.anger, isEvening: !isDay, summons: curiosities.summons, obstacles: fixed, area: WALK_AREA}, STEP);
+  owner = stepOwner(owner, {jobs: listJobs(), hasFallen, isDeskMessy: mischief.isDeskMessy, door: apartment.doors.entrance.share, isKeyboardTaken: desk.on !== null || !keyboard, cats: NAMES.map((name) => ({name, ...cats[name].motion.position, y: cats[name].height, isStill: isStill(name) && curiosities.pet !== name, isGuest: isGuest(name), isIdle: isOnItsOwn(cats[name])})), anger: mischief.mood.anger, isEvening: !isDay, summons: curiosities.summons, obstacles: fixed, area: WALK_AREA}, STEP);
   if ((mess ?? 0) <= TIDYING.lift && (owner.mess ?? 0) > TIDYING.lift) mischief.tidyDesk();
   if (wasCooking && owner.dish?.stage === 'eat') {
     soups++;
     speak('owner', 'Уха гатовая!');
   }
   greet(walk);
+  followChore(before);
   stepSleep();
   obstacles = ownerObstacles(owner, newYear.withOpenBox(fixed), curiosities.guest, [...curiosities.blocks, ...newYear.blocks]);
   Object.assign(ownerBody, owner.position);
@@ -800,6 +828,13 @@ const poseOwner = (dt: number) => {
     // нахіляецца да падлогі
     const floor = {x: owner.position.x + Math.sin(owner.heading) * 0.36, y: 0.14, z: owner.position.z + Math.cos(owner.heading) * 0.36};
     figure.setPet({from: floor, to: floor});
+  } else if (owner.errand === 'chore' && owner.chore && owner.worked > 0.2 && owner.worked < CHORE.done + 0.4) {
+    // нахіляецца, і рука ходзіць туды-сюды
+    const {at, stand} = owner.chore;
+    const share = 0.42 / Math.max(0.42, Math.hypot(at.x - stand.x, at.z - stand.z));
+    const [x, z] = [stand.x + (at.x - stand.x) * share, stand.z + (at.z - stand.z) * share];
+    const [dx, dz] = [Math.cos(owner.heading) * 0.09, -Math.sin(owner.heading) * 0.09];
+    figure.setPet({from: {x: x - dx, y: 0.15, z: z - dz}, to: {x: x + dx, y: 0.15, z: z + dz}});
   } else figure.setPet(null);
   figure.update(dt, Math.max(owner.speed, owner.seat > 0 ? 0 : Math.min(0.35, turning * 0.14)));
 };

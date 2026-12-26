@@ -107,6 +107,11 @@ export const createNewYear = ({lamps, isMouthFull, ...rest}: Omit<World, 'random
       tinsel.step(dt, cats, mouths);
       bits.step(dt);
     },
+    /** Канфеці і шматкі на падлозе. */
+    get litter() {
+      return bits.fallen;
+    },
+    sweep: bits.sweep,
     tidy: () => {
       gifts.refill();
       for (const part of [train, globe, calendar, snowman, crackers, dishes, tinsel]) part.tidy();

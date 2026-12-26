@@ -3,6 +3,8 @@ export {createCourierFigure, createOwnerFigure, createParcel, createSantaFigure}
 export type {PersonFigure, Stroke} from './figure';
 export {createOwner, createOwnerBody, stepOwner, takeFish, TIDYING} from './owner';
 export type {Owner} from './owner';
+export {CHORE, RAGE} from './chores';
+export type {Job} from './chores';
 export {createDesk, DESK_VIEW, stepDesk} from './desk';
 export {inviteOf, STATIONS} from './stations';
 export type {Errand} from './stations';

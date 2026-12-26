@@ -14,7 +14,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 export const createHud = (keys: Record<CatName, Record<Paw | 'mouth', string>>) => {
   const panel = document.querySelector<HTMLElement>('#mischief')!;
   const find = (name: string) => panel.querySelector<HTMLElement>(`[data-${name}]`)!;
-  const [bar, state, toys, things, smashed, wakes, lights, carpets, papers, baths, floods, keyboards, doing, fish, soups, birds, courier, parcels, beams, mice, dragons, aliens, boars, decor, gifts, crackers, dishes, sweets, news] = ['bar', 'state', 'toys', 'things', 'smashed', 'wakes', 'lights', 'carpets', 'papers', 'baths', 'floods', 'keyboards', 'doing', 'fish', 'soups', 'birds', 'courier', 'parcels', 'beams', 'mice', 'dragons', 'aliens', 'boars', 'decor', 'gifts', 'crackers', 'dishes', 'sweets', 'news'].map(find);
+  const [bar, state, toys, things, smashed, wakes, lights, carpets, papers, baths, floods, floors, keyboards, doing, fish, soups, birds, courier, parcels, beams, mice, dragons, aliens, boars, decor, gifts, crackers, dishes, sweets, news] = ['bar', 'state', 'toys', 'things', 'smashed', 'wakes', 'lights', 'carpets', 'papers', 'baths', 'floods', 'floors', 'keyboards', 'doing', 'fish', 'soups', 'birds', 'courier', 'parcels', 'beams', 'mice', 'dragons', 'aliens', 'boars', 'decor', 'gifts', 'crackers', 'dishes', 'sweets', 'news'].map(find);
   const write = (element: HTMLElement, text: string) => {
     if (element.textContent !== text) element.textContent = text;
   };
@@ -91,6 +91,7 @@ export const createHud = (keys: Record<CatName, Record<Paw | 'mouth', string>>) 
       write(papers, `${unrolled.toFixed(1).replace('.', ',')} м`);
       write(baths, String(mood.done.bath));
       write(floods, String(mood.done.flood));
+      write(floors, String(mood.done.floor));
       write(keyboards, String(mood.done.keyboard));
       write(decor, `${mood.done.decor} з ${total.decor}`);
     },

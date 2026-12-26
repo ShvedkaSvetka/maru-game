@@ -15,6 +15,8 @@ const slab = (w: number, h: number, d: number, x: number, y: number, z: number, 
 };
 /** Бачныя кучкі ў адным латку: старыя саступаюць месца новым. */
 const HEAPS = 4;
+/** Столькі разоў у латок ходзяць, пакуль ён не стане поўным. */
+export const LITTER_LIMIT = 3;
 
 /** Латок з пяском і шуфлікам. enter — з якога канца нізкі бок: 1 — справа па x, -1 — злева. */
 export const createLitter = (r: Rect, enter: 1 | -1, color: string) => {
@@ -43,6 +45,9 @@ export const createLitter = (r: Rect, enter: 1 | -1, color: string) => {
   let count = 0;
   return {
     object,
+    get isFull() {
+      return count >= LITTER_LIMIT;
+    },
     /** Пасля ката застаецца загорнуты пясок. */
     soil: (isPoo: boolean) => {
       const heap = new Group();
@@ -67,6 +72,8 @@ export const createLitter = (r: Rect, enter: 1 | -1, color: string) => {
   };
 };
 
+/** Столькі разоў каты ядуць і п'юць, пакуль міска не спусцее. */
+export const PORTIONS = 4;
 /** Дзве міскі на дыванку: корм і вада. */
 export const createBowls = () => {
   const object = new Group();
@@ -80,15 +87,24 @@ export const createBowls = () => {
   };
   bowlAt(food, '#e58a6b');
   bowlAt(water, '#f2eee6');
-  for (let i = 0; i < 40; i++) {
+  const kibbles = Array.from({length: 40}, (_, i) => {
     const [a, r] = [i * 2.4, Math.sqrt((i + 0.5) / 40)];
     const kibble = new Mesh(new SphereGeometry(0.0095, 8, 6), toon(i % 3 ? '#a8713f' : '#8a5630'));
     kibble.scale.y = 0.7;
     kibble.position.set(food.x + Math.cos(a) * r * 0.05, 0.034 + (1 - r) * 0.012, food.z + Math.sin(a) * r * 0.05);
     object.add(kibble);
-  }
+    return kibble;
+  });
   const pool = new Mesh(new CylinderGeometry(radius * 0.86, radius * 0.86, 0.003, 32), toon('#8fd3e6'));
   pool.position.set(water.x, 0.042, water.z);
   object.add(pool);
-  return object;
+  /** left — колькі порцый засталося: корму менш, вада ніжэй. */
+  const show = (need: 'eat' | 'drink', left: number) => {
+    const share = left / PORTIONS;
+    if (need === 'eat') return kibbles.forEach((kibble, i) => (kibble.visible = i < Math.ceil(kibbles.length * share)));
+    pool.visible = left > 0;
+    pool.scale.set(0.8 + share * 0.2, 1, 0.8 + share * 0.2);
+    pool.position.y = 0.018 + share * 0.024;
+  };
+  return {object, show};
 };

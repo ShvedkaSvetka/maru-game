@@ -70,6 +70,20 @@ export const createBits = (obstacles: readonly Obstacle[]) => {
       });
       if (isChanged) object.instanceMatrix.needsUpdate = true;
     },
+    /** Дзе на падлозе ляжыць хоць адзін шматок, які сам не знікне. */
+    get fallen(): Point | null {
+      const bit = bits.find(({size, isFlying, left, y}) => size > 0 && !isFlying && left === Infinity && y < 0.05);
+      return bit ? {x: bit.x, z: bit.z} : null;
+    },
+    /** Змесці шматкі вакол гэтага месца. */
+    sweep: (at: Point, reach: number) => {
+      bits.forEach((bit, i) => {
+        if (bit.size === 0 || Math.hypot(bit.x - at.x, bit.z - at.z) > reach) return;
+        Object.assign(bit, {size: 0, isFlying: false, left: Infinity});
+        draw(i);
+      });
+      object.instanceMatrix.needsUpdate = true;
+    },
     clear: () => {
       bits.forEach((bit, i) => {
         Object.assign(bit, {size: 0, isFlying: false, left: Infinity});

@@ -4,10 +4,12 @@ import type {Bed} from '../cat-movement';
 import type {Stage} from '../cat-view';
 import {DESK_VIEW} from './desk';
 
-/** work — працуе за кампутарам, table — накрывае на стол, meal — есць, tv — глядзіць тэлявізар, door — сустракае кур'ера, sink — закрывае кран, cook — варыць уху, walk — ідзе на шпацыр. */
-export type Errand = 'work' | 'table' | 'meal' | 'tv' | 'door' | 'sink' | 'cook' | 'walk';
-type Station = {stand: Point; heading: number; /** Дзе сядзіць, калі гэта не стоячы занятак. */ seat?: Point};
-export const STATIONS: Record<Errand, Station> = {
+/** work — працуе за кампутарам, table — накрывае на стол, meal — есць, tv — глядзіць тэлявізар, door — сустракае кур'ера, sink — закрывае кран, cook — варыць уху, walk — ідзе на шпацыр, chore — хатняя справа: месца кожны раз іншае. */
+export type Errand = 'work' | 'table' | 'meal' | 'tv' | 'door' | 'sink' | 'cook' | 'walk' | 'chore';
+/** Справы са сталым месцам. */
+export type StationName = Exclude<Errand, 'chore'>;
+export type Station = {stand: Point; heading: number; /** Дзе сядзіць, калі гэта не стоячы занятак. */ seat?: Point};
+export const STATIONS: Record<StationName, Station> = {
   // у спальні, тварам да манітора
   work: {stand: {x: -3.8, z: 1.18}, heading: Math.PI / 2, seat: {x: -3.86, z: 0.7}},
   // за сталом, тварам да калідора

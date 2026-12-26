@@ -34,6 +34,8 @@ const createPiece = ({kind, size}: Breakage) => {
 /** Аскепкі разлятаюцца, а калі ўлягуцца, зліваюцца ў адну сетку: разбіць можна ўсё, гульня не запаволіцца. */
 export const createShards = (obstacles: readonly Obstacle[], area: Rect) => {
   const object = new Group();
+  /** Дзе ляжаць аскепкі. */
+  let heaps: {at: Point; group: Group}[] = [];
   let bursts: {group: Group; pieces: {body: Body; mesh: Mesh}[]}[] = [];
 
   const settle = (group: Group, pieces: {mesh: Mesh}[]) => {
@@ -67,6 +69,7 @@ export const createShards = (obstacles: readonly Obstacle[], area: Rect) => {
       });
       object.add(group);
       bursts.push({group, pieces});
+      heaps.push({at: {x: at.x, z: at.z}, group});
     },
     step: (dt: number) => {
       if (!bursts.length) return;
@@ -81,8 +84,18 @@ export const createShards = (obstacles: readonly Obstacle[], area: Rect) => {
         return false;
       });
     },
+    get heaps(): readonly Point[] {
+      return heaps.map(({at}) => at);
+    },
+    /** Змесці аскепкі паблізу гэтага месца. */
+    sweep: (isNear: (at: Point) => boolean) => {
+      for (const {at, group} of heaps) if (isNear(at)) group.removeFromParent();
+      heaps = heaps.filter(({at}) => !isNear(at));
+      bursts = bursts.filter(({group}) => group.parent);
+    },
     clear: () => {
       bursts = [];
+      heaps = [];
       object.clear();
     },
   };

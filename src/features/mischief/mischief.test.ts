@@ -164,6 +164,41 @@ describe('шкоды', () => {
     // другі раз яна злуецца, але ў табліцы рэч ужо палічаная
     expect([mischief.mood.done.thing, mischief.mood.done.again > 0]).toEqual([thing, true]);
   });
+  it('хазяйка вешае цацкі, вяртае рэчы і змятае аскепкі толькі побач з сабой', () => {
+    const mischief = create();
+    const knock = (name: string) => {
+      const item = createThings().find((thing) => thing.name === name)!;
+      const at = cat(item.x, item.z - 0.15, 0, item.y);
+      const {left, right} = mischief.targetsOf(at, far);
+      const target = [left, right].find((each) => each?.kind === 'loose' && each.item.name === name)!;
+      mischief.strike(at, target, 'left');
+      wait(mischief, 3);
+    };
+    expect(mischief.messes).toEqual([]);
+    knock('кубак');
+    const [heap] = mischief.messes;
+    expect(heap).toBeDefined();
+    mischief.clean({x: heap.x + 3, z: heap.z}, 1);
+    expect(mischief.messes).toContainEqual(heap);
+    for (let i = 0; i < 6 && mischief.messes.length; i++) mischief.clean(mischief.messes[0], 1);
+    wait(mischief, 1);
+    expect(mischief.messes).toEqual([]);
+  });
+  it('цацка, якую хазяйка павесіла назад, зноў вісіць на ёлцы', () => {
+    const mischief = create();
+    const toyFor = (x: number) => Object.values(mischief.targetsOf(cat(x, TREE.z + 0.6, Math.PI), far)).find((each) => each?.kind === 'toy');
+    const x = [-0.4, -0.2, 0, 0.2, 0.4].map((side) => TREE.x + side).find((side) => toyFor(side))!;
+    const at = cat(x, TREE.z + 0.6, Math.PI);
+    const target = toyFor(x);
+    mischief.strike(at, target!, 'left');
+    wait(mischief, 4);
+    const {anger} = mischief.mood;
+    expect(mischief.messes).toHaveLength(1);
+    mischief.clean(mischief.messes[0], 1);
+    expect(mischief.messes).toEqual([]);
+    expect(mischief.mood.anger).toBe(anger);
+    expect(toyFor(x)?.label).toBe(target!.label);
+  });
   it('кубак са стала разбіваецца, мандарын не, а клавіятура губляе клавішы', () => {
     const fall = (name: string) => {
       const mischief = create();

@@ -1,16 +1,20 @@
 import {describe, expect, it} from 'vitest';
-import {BEDS, LITTER_TOP, LITTERS, OBSTACLES, WALK_AREA} from '../apartment';
+import {BEDS, BOWLS, LITTER_TOP, LITTERS, OBSTACLES, WALK_AREA} from '../apartment';
 import type {CatName} from '../art-style';
 import {createCatState, createSleepingCat, goToBed, isOnItsOwn, stepLife} from '../cat-movement';
 import type {Cat} from '../cat-movement';
+import {CAT_RADIUS} from '../cat-movement/cat-motion';
+import {findPath} from '../../shared/path';
+import {FLOOR_SPOTS} from './floor';
 import {createNeeds, EVERY, PAUSE, TAKES} from './needs';
 import type {NeedyCat} from './needs';
+import {LITTER_LIMIT, PORTIONS} from './props';
 
 const DT = 1 / 60;
 const NAMES: readonly CatName[] = ['marusia', 'timka'];
 const world = () => {
   const log: string[] = [];
-  const needs = createNeeds({hit: (noise) => log.push(noise), say: (name, words) => log.push(`${name}: ${words}`), dig: (name, paw) => log.push(`${name} ${paw}`)});
+  const needs = createNeeds({hit: (noise) => log.push(noise), say: (name, words) => log.push(`${name}: ${words}`), dig: (name, paw) => log.push(`${name} ${paw}`), onMess: (name) => log.push(`${name} на падлозе`)});
   return {needs, log};
 };
 const seen = (name: CatName, more: Partial<NeedyCat> = {}): NeedyCat => ({name, position: {x: 0, z: 4}, heading: 0, height: 0, isBusy: false, isAwake: true, isThere: false, isComing: false, ...more});
@@ -73,20 +77,14 @@ describe('патрэбы катоў', () => {
       const {needs} = world();
       let cat: Cat = createSleepingCat(createCatState(0, 0, 0), BEDS[name][0]);
       const friend = createSleepingCat(createCatState(0, 0, 0), BEDS[name][1], 1);
-      const {place} = (() => {
-        for (;;) {
-          needs.step(DT, [seen(name, {isThere: needs.placeOf(name) !== null})]);
-          const found = needs.placeOf(name);
-          if (found?.need === need) return found;
-        }
-      })();
+      while (needs.placeOf(name)?.need !== need) needs.step(DT, [seen(name, {isThere: needs.placeOf(name) !== null})]);
       let isDone = false;
       for (let t = 0; t < 45 && !isDone; t += DT) {
         const wish = needs.placeOf(name);
         const beds = [...BEDS[name], ...(wish ? [wish] : [])];
         cat = stepLife(cat, {direction: {x: 0, z: 0}, act: false, jump: false}, DT, {obstacles: OBSTACLES, area: WALK_AREA, beds}, friend);
         const {position, heading} = cat.motion;
-        const isThere = cat.life.kind === 'asleep' && Math.hypot(position.x - place.x, position.z - place.z) < 0.05;
+        const isThere = cat.life.kind === 'asleep' && wish !== null && Math.hypot(position.x - wish.place.x, position.z - wish.place.z) < 0.05;
         if (isThere) expect([cat.motion.activity, cat.height]).toEqual(need === 'pee' ? ['squat', LITTER_TOP] : ['eat', 0]);
         const [done] = needs.step(DT, [seen(name, {position, heading, height: cat.height, isAwake: !isOnItsOwn(cat), isThere, isComing: cat.life.kind === 'going'})]);
         if (!done) continue;
@@ -136,5 +134,77 @@ describe('чарга да місак і латкоў', () => {
       needs.step(DT, [seen('marusia'), seen('timka', {isAwake: false, isThere: needs.placeOf('timka') !== null})]);
     }
     expect(isGone).toBe(true);
+  });
+});
+
+describe('міскі пусцеюць, латкі перапаўняюцца', () => {
+  /** Гулец прыводзіць ката і дае яму ўсё зрабіць. */
+  const visit = (needs: ReturnType<typeof world>['needs'], kind: 'teeth' | 'paw', position: {x: number; z: number}) => {
+    needs.step(DT, [seen('timka', {position, isBusy: true})]);
+    const [offer] = needs.offersOf('timka')[kind];
+    if (!offer) return false;
+    offer.act();
+    const place = needs.placeOf('timka');
+    for (let t = 0; t < TAKES.poo + 0.1; t += DT) needs.step(DT, [seen('timka', {position, isBusy: true, isThere: needs.placeOf('timka') !== null})]);
+    return place!;
+  };
+  const LITTER_AT = LITTERS.map(({minX, maxX, minZ, maxZ}) => ({x: (minX + maxX) / 2, z: (minZ + maxZ) / 2}));
+  const fill = (needs: ReturnType<typeof world>['needs']) => {
+    for (const at of LITTER_AT) for (let i = 0; i < LITTER_LIMIT; i++) expect(visit(needs, 'paw', at)).toMatchObject({name: 'у латку'});
+  };
+  const idsOf = (needs: ReturnType<typeof world>['needs']) => {
+    needs.step(DT, [seen('timka', {isBusy: true})]);
+    return needs.jobs.map(({id}) => id);
+  };
+
+  it('з пустой міскі не паясі, пакуль хазяйка не насыпле', () => {
+    const {needs} = world();
+    const at = {x: BOWLS.food.x, z: BOWLS.food.z - 0.45};
+    for (let i = 0; i < PORTIONS; i++) expect(visit(needs, 'teeth', at)).toMatchObject({need: 'eat'});
+    expect(visit(needs, 'teeth', at)).toBe(false);
+    expect(idsOf(needs)).toEqual(['food']);
+    needs.finish('food');
+    expect(idsOf(needs)).toEqual([]);
+    expect(visit(needs, 'teeth', at)).toMatchObject({need: 'eat'});
+  });
+  it('поўны адзін латок — кот ідзе ў другі, поўныя абодва — на падлогу', () => {
+    const {needs, log} = world();
+    fill(needs);
+    expect(idsOf(needs)).toEqual(['litter:0', 'litter:1']);
+    expect(log.some((line) => line.endsWith('на падлозе'))).toBe(false);
+    const place = visit(needs, 'paw', LITTER_AT[0]);
+    expect(place).toMatchObject({name: 'на падлозе', place: {y: 0}});
+    expect(log).toContain('timka на падлозе');
+    const [first] = idsOf(needs);
+    expect(first).toMatch(/^floor:/);
+    needs.finish(first);
+    needs.finish('litter:1');
+    expect(idsOf(needs)).toEqual(['litter:0']);
+    expect(visit(needs, 'paw', LITTER_AT[1])).toMatchObject({name: 'у латку'});
+  });
+  it('калі латок пачысцілі, кот, які чакаў, ідзе ўжо ў яго', () => {
+    const {needs} = world();
+    fill(needs);
+    for (let t = 0; t < EVERY.poo && needs.placeOf('marusia')?.need !== 'pee'; t += DT) needs.step(DT, [seen('marusia', {isThere: ['eat', 'drink'].includes(needs.placeOf('marusia')?.need ?? '')})]);
+    expect(needs.placeOf('marusia')).toMatchObject({name: 'на падлозе'});
+    needs.finish('litter:0');
+    needs.step(DT, [seen('marusia')]);
+    expect(needs.placeOf('marusia')).toMatchObject({name: 'у латку'});
+  });
+  it('пустая міска не замінае хадзіць у туалет', () => {
+    const {needs} = world();
+    const at = {x: BOWLS.water.x, z: BOWLS.water.z + 0.45};
+    for (let i = 0; i < PORTIONS; i++) visit(needs, 'teeth', at);
+    const met = new Set<string>();
+    for (let t = 0; t < 500; t += DT) {
+      const place = needs.placeOf('marusia');
+      if (place) met.add(place.need);
+      needs.step(DT, [seen('marusia', {isThere: place !== null})]);
+    }
+    expect([...met].sort()).toEqual(['eat', 'pee', 'poo']);
+    expect(needs.statusOf('marusia')).toContain('міска пустая');
+  });
+  it('на кожнае месца на падлозе кот можа дайсці', () => {
+    for (const at of FLOOR_SPOTS) expect(findPath({x: 0, z: 4}, at, CAT_RADIUS, OBSTACLES.filter(({top}) => top === undefined || top > 0.14), WALK_AREA)).not.toBeNull();
   });
 });

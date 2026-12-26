@@ -29,7 +29,7 @@ export type Target = {at: Point & {y: number}; radius: number; label: string} & 
 /** Тое, што кот можа ўзяць у зубы або зрабіць з хусткай, якую ўжо трымае. */
 export type Bite = {at: Point & {y: number}; radius: number; label: string} & (({kind: 'extra'} & Extra) | {kind: 'paper'} | {kind: 'dropPaper'} | {kind: 'lights'; chain: Chain; bulb: number} | {kind: 'scarf'} | {kind: 'cover'} | {kind: 'drop'});
 type Chewing = {chain: Chain; bulb: number; at: Vector3; left: number; nibble: number};
-type Loose = {body: Body; object: Object3D; sound: Noise; name: string; trick: Trick | null; startY: number; breaks?: Breakage; isFirm?: boolean; isPlaything?: boolean; /** Рэч з працоўнага стала і тое, на чым яна ляжала. */ desk?: {thing: LooseThing; on: Body | null}; /** Хазяйка кладзе яе назад на стол. */ lift?: {from: Point & {y: number}; time: number; trick: Trick}};
+type Loose = {body: Body; object: Object3D; sound: Noise; name: string; trick: Trick | null; startY: number; breaks?: Breakage; isFirm?: boolean; isPlaything?: boolean; /** Месца рэчы і тое, на чым яна ляжала. */ home?: {thing: LooseThing; on: Body | null}; /** Цацка, якая вісела. */ toy?: Hung; /** Хазяйка кладзе яе назад. */ lift?: {from: Point & {y: number}; time: number; trick: Trick}};
 /** Што выйшла з удару: разбудзіў ці стукнуў ката, або за якой рэччу цяпер сачыць вачыма. */
 export type Blow = {kind: 'woke' | 'hit'} | {kind: 'pushed'; follow: Point & {y: number}};
 type Hung = HangingToy & {isHanging: boolean};
@@ -80,7 +80,7 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
       thing.object.quaternion.identity();
       thing.object.visible = true;
       turnWith(thing.object, body, 0);
-      return {body, object: thing.object, sound: thing.sound, name: thing.name, trick: 'thing', startY: thing.y, breaks: thing.breaks, isFirm: thing.isFirm, desk: thing.isDesk ? {thing, on: body.on} : undefined};
+      return {body, object: thing.object, sound: thing.sound, name: thing.name, trick: 'thing', startY: thing.y, breaks: thing.breaks, isFirm: thing.isFirm, home: {thing, on: body.on}};
     });
   };
   lay();
@@ -96,7 +96,7 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
     const body = createBody({x: toy.at.x, y: toy.at.y - toy.height / 2, z: toy.at.z}, toy);
     turnWith(single, body, 0);
     shove(body, (dx / out) * 0.6 + vx, 0.7, (dz / out) * 0.6 + vz);
-    items.push({body, object: single, sound: toy.sound ?? (toy.kind === 'round' ? 'bell' : 'thud'), name: toy.name, trick: null, startY: 0, breaks: toy.breaks});
+    items.push({body, object: single, sound: toy.sound ?? (toy.kind === 'round' ? 'bell' : 'thud'), name: toy.name, trick: null, startY: 0, breaks: toy.breaks, toy});
     mood = annoy(mood, toy.from ? 'decor' : 'toy');
     onHit(toy.sound ?? 'bell', 1.5);
     return body;
@@ -104,16 +104,18 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
 
   /** Рэч плыве з падлогі на сваё месца на стале. */
   const lift = (item: Loose, dt: number) => {
-    const {body, object: model, desk} = item;
+    const {body, object: model} = item;
     const {from} = item.lift!;
     const time = (item.lift!.time += dt / LIFT);
     const share = Math.min(1, time) ** 2 * (3 - 2 * Math.min(1, time));
-    const {thing: home, on} = desk!;
+    const {thing: home, on} = item.home!;
     Object.assign(body, {x: from.x + (home.x - from.x) * share, z: from.z + (home.z - from.z) * share, y: from.y + (home.y - from.y) * share + Math.sin(share * Math.PI) * 0.18, vx: 0, vy: 0, vz: 0, isStill: true, isTipped: false, on: null});
     model.quaternion.slerp(UPRIGHT, share);
     turnWith(model, body, 0);
     if (time < 1) return;
-    Object.assign(body, {x: home.x, y: home.y, z: home.z, on});
+    // тое, на чым рэч стаяла, магло разбіцца: тады яна кладзецца ніжэй
+    const isPropped = !on || items.some((other) => other.body === on);
+    Object.assign(body, {x: home.x, y: home.y, z: home.z, on: isPropped ? on : null, isStill: isPropped});
     Object.assign(item, {lift: undefined, trick: item.lift!.trick, startY: home.y});
   };
 
@@ -191,9 +193,16 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
     if (paper.state.kind === 'held' && paper.state.by === name) paper.drop();
   };
   /** Кожныя некалькі метраў паперы — новая шкода. */
+  let unrolls = 0;
   const countPaper = () => {
-    while (paper.used >= PAPER_TRICK * (mood.done.paper + 1)) mood = annoy(mood, 'paper');
+    while (paper.used >= PAPER_TRICK * (unrolls + 1)) {
+      unrolls++;
+      mood = annoy(mood, 'paper');
+    }
   };
+  /** Рэч ужо на падлозе і не на сваім месцы. */
+  const isAstray = ({trick, lift: way, home: place, toy}: Loose) => !trick && !way && (place !== undefined || toy !== undefined);
+  const raise = (item: Loose) => Object.assign(item, {trick: null, lift: {from: {x: item.body.x, y: item.body.y, z: item.body.z}, time: 0, trick: item.trick ?? 'again'}});
   const stepPaper = (cats: readonly Prankster[], mouths?: Record<CatName, Point & {y: number}>) => {
     const {state} = paper;
     if (state.kind !== 'held') return;
@@ -300,11 +309,35 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
     },
     /** На падлозе ляжаць рэчы з працоўнага стала. */
     get isDeskMessy() {
-      return items.some(({desk, trick, lift: way}) => desk && !trick && !way);
+      return items.some((item) => item.home?.thing.isDesk && isAstray(item));
     },
     /** Хазяйка вяртае на працоўны стол усё, што не разбілася. */
     tidyDesk: () => {
-      for (const item of items) if (item.desk) Object.assign(item, {trick: null, lift: {from: {x: item.body.x, y: item.body.y, z: item.body.z}, time: 0, trick: item.trick ?? 'again'}});
+      for (const item of items) if (item.home?.thing.isDesk) raise(item);
+      onHit('cloth', 1);
+    },
+    /** Дзе каты накідалі: рэчы, цацкі, аскепкі, папера. */
+    get messes(): Point[] {
+      return [...items.filter((item) => isAstray(item) && item.body.isStill).map(({body: {x, z}}) => ({x, z})), ...shards.heaps, ...(paper.used > 0 && paper.state.kind !== 'held' ? [{x: holder.x, z: holder.z}] : [])];
+    },
+    /** Хазяйка прыбірае ўсё, да чаго дацягваецца з гэтага месца. */
+    clean: (at: Point, reach: number) => {
+      const isNear = ({x, z}: Point) => Math.hypot(x - at.x, z - at.z) < reach;
+      for (const item of items.filter((other) => isAstray(other) && isNear(other.body))) {
+        if (!item.toy) {
+          raise(item);
+          continue;
+        }
+        items = items.filter((other) => other !== item);
+        item.object.removeFromParent();
+        item.toy.isHanging = true;
+        item.toy.hang();
+      }
+      shards.sweep(isNear);
+      if (paper.state.kind !== 'held' && isNear(holder)) {
+        paper.reset();
+        unrolls = 0;
+      }
       onHit('cloth', 1);
     },
     irritate: (dt: number) => (mood = irritate(mood, dt)),
@@ -380,7 +413,7 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
         if (item.trick && item.body.y < item.startY - 0.1) {
           mood = annoy(mood, item.trick);
           item.trick = null;
-          fell.push({name: item.name, isDesk: item.desk !== undefined});
+          fell.push({name: item.name, isDesk: item.home?.thing.isDesk === true});
         }
         turnWith(item.object, item.body, dt);
         if (force > BREAKING && item.body.y < FLOOR) smash(item);
@@ -398,6 +431,7 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
       for (const chain of chains) chain.mend();
       scarf.reset();
       paper.reset();
+      unrolls = 0;
       ride = 0;
       for (const toy of hung) {
         toy.isHanging = true;
