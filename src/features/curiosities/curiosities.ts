@@ -43,7 +43,7 @@ const CHATTER_PAUSE = 9;
 /** Як часта замест кур'ера прыходзіць Дзед Мароз. */
 const SANTA_SHARE = 0.35;
 /** Праз колькі секунд пасля замовы ў краме звоніць кур'ер. */
-export const ORDER_TIME = 14;
+const ORDER_TIME = 14;
 
 /** Усё цікавае ў кватэры, за што хазяйка не злуецца, а таксама купанне ў мыйцы і адчынены балкон, за якія злуецца. */
 export const createCuriosities = ({doors, hit, annoy, irritate, say, strokeOf, onEat, onCatch, onToys, onMint, onSanta}: World) => {
@@ -79,7 +79,6 @@ export const createCuriosities = ({doors, hit, annoy, irritate, say, strokeOf, o
 
   return {
     object,
-    birds,
     parcels,
     giveFishBack: fish.giveBack,
     /** Дзе ляжыць неадкрытая пасылка. */

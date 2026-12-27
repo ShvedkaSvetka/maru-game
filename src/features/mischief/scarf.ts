@@ -7,7 +7,7 @@ type Spot = Point & {y: number};
 export type Vent = Point & {radius: number; top: number};
 export type ScarfHome = Point & {turn: number};
 /** lying — ляжыць, дзе кінулі; held — у зубах; spread — на ўвільгатняльніку, яе надзімае паветра. */
-export type ScarfState<Name extends string = string> = {kind: 'lying'} | {kind: 'held'; by: Name} | {kind: 'spread'; turn: number};
+type ScarfState<Name extends string = string> = {kind: 'lying'} | {kind: 'held'; by: Name} | {kind: 'spread'; turn: number};
 /** Тулава ката, праз якое тканіна не праходзіць. */
 export type Ball = Spot & {radius: number};
 type Wind = {mouth: Spot | null; balls: readonly Ball[]; isLoaded: boolean};

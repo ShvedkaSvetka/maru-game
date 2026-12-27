@@ -7,7 +7,7 @@ const KEY = 'notes';
 /** Больш на дошку не змяшчаецца. */
 export const LIMITS = {count: 12, length: 160} as const;
 const FIRST: readonly string[] = ['Купіць корм Марусі і Цімку', 'Здаць справаздачу да Новага года!', 'Пароль ад Wi-Fi: мяў-мяў-мяў', 'Хто з\'еў каўбасу?'];
-export const COLORS = ['#ffe28a', '#ffc4d1', '#bfe4ff', '#cdeeb0'] as const;
+const COLORS = ['#ffe28a', '#ffc4d1', '#bfe4ff', '#cdeeb0'] as const;
 
 /** Захаваныя нататкі; калі іх няма або яны пашкоджаныя — пачатковыя. */
 export const loadNotes = (store: Store): string[] => {
@@ -26,7 +26,7 @@ export const addNote = (notes: readonly string[], text: string): string[] => {
 
 const [WIDTH, HEIGHT] = [300, 420];
 /** Коркавая дошка на сцяне злева ад манітора: на ёй відаць тыя самыя нататкі. */
-export const createBoard = () => {
+const createBoard = () => {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [WIDTH, HEIGHT];
   const g = canvas.getContext('2d')!;

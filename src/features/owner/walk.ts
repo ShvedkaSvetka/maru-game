@@ -5,7 +5,7 @@ import {STATIONS} from './stations';
 /** Праз колькі секунд першы шпацыр і як часта потым; колькі яна апранаецца, гуляе і распранаецца. */
 export const WALKS = {first: 95, every: 230, dress: 3, away: 75, undress: 2.6} as const;
 /** Пляцоўка за дзвярыма: там яе ўжо не відаць. */
-export const LANDING = {x: 0.03, z: 7.7} as const;
+const LANDING = {x: 0.03, z: 7.7} as const;
 const SPEED = 0.85;
 const TURN_SPEED = 3.2;
 

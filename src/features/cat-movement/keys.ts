@@ -17,8 +17,8 @@ export const KEYS: Controls = {
   sit: ['KeyX'],
 };
 
-export const readDirection = (pressed: ReadonlySet<string>, keys = KEYS) => {
-  const isHeld = (control: Control) => Number(keys[control].some((code) => pressed.has(code)));
+export const readDirection = (pressed: ReadonlySet<string>) => {
+  const isHeld = (control: Control) => Number(KEYS[control].some((code) => pressed.has(code)));
   const x = isHeld('right') - isHeld('left');
   const z = isHeld('down') - isHeld('up');
   const length = Math.hypot(x, z) || 1;

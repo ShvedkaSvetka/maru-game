@@ -26,7 +26,7 @@ export const ellipsoid = (x: number, y: number, z: number, c: readonly number[],
   return k1 ? (k0 * (k0 - 1)) / k1 : -Math.min(...r);
 };
 
-export const sdfNormal = (sdf: Sdf, x: number, y: number, z: number, target = new Vector3()) => {
+const sdfNormal = (sdf: Sdf, x: number, y: number, z: number, target = new Vector3()) => {
   const e = 0.0015;
   return target
     .set(sdf(x + e, y, z) - sdf(x - e, y, z), sdf(x, y + e, z) - sdf(x, y - e, z), sdf(x, y, z + e) - sdf(x, y, z - e))

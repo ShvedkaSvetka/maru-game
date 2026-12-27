@@ -1,9 +1,9 @@
 export {pickFavourite} from './attention';
 export {createCourierFigure, createOwnerFigure, createParcel, createSantaFigure} from './figure';
-export type {PersonFigure, Stroke} from './figure';
+export type {Stroke} from './figure';
 export {createOwner, createOwnerBody, OWNER_RADIUS, solidOf, stepOwner, takeFish, TIDYING} from './owner';
-export type {Owner, OwnerWorld} from './owner';
-export {approach, CHORE, RAGE} from './chores';
+export type {Owner} from './owner';
+export {approach, CHORE} from './chores';
 export type {Chore, Job} from './chores';
 export type {Lead} from './lead';
 export {createDesk, DESK_VIEW, stepDesk} from './desk';

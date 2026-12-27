@@ -81,6 +81,6 @@ export const DOOR_LEAVES = {
   toilet: rect(0.614, 0.654, 2.78, 3.49),
 } satisfies Record<string, Rect>;
 
-export const isInRect = ({x, z}: Point, {minX, maxX, minZ, maxZ}: Rect) => x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+const isInRect = ({x, z}: Point, {minX, maxX, minZ, maxZ}: Rect) => x >= minX && x <= maxX && z >= minZ && z <= maxZ;
 /** Пакой, у якім стаіць пункт; у дзвярным праёме — null. */
 export const roomAt = (point: Point): RoomName | null => ROOM_NAMES.find((name) => ROOMS[name].rects.some((r) => isInRect(point, r))) ?? null;

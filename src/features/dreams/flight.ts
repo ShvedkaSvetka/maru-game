@@ -13,7 +13,7 @@ const PAW_PAUSE = 0.3;
 const ALIEN = {calm: 0.75, scared: 1.55, fear: 1.05, stay: 16} as const;
 const CROWD = 5;
 const DEEP = -13;
-export const SPECIES = ['green', 'violet', 'pink'] as const;
+const SPECIES = ['green', 'violet', 'pink'] as const;
 export type Species = (typeof SPECIES)[number];
 
 export type Flyer = {name: CatName; at: Vec; vx: number; vy: number; /** 1 — ляціць направа, -1 — налева. */ side: number; dash: number; rest: number; idle: number; caught: number};

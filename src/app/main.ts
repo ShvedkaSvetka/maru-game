@@ -770,12 +770,12 @@ const switchSleep = () => {
   for (const name of NAMES) if (!isOnItsOwn(cats[name])) cats[name] = goToBed(cats[name], BEDS[name]);
 };
 sleepButton.addEventListener('click', () => { switchSleep(); sleepButton.blur(); });
-const startDream = (name?: DreamName) => {
+const startDream = () => {
   lull.reset();
   dragged = null;
   sounds.purr(false);
   sounds.stream(false);
-  dreams.start(name);
+  dreams.start();
 };
 const stepSleep = () => {
   memory.left = Math.max(0, memory.left - STEP);

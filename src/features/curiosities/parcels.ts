@@ -112,7 +112,6 @@ export const createParcels = ({hit, onEat, onToys, onMint, annoy, say, random = 
   let state: 'none' | 'closed' | 'open' = 'none';
   let cargo: Cargo = 'food';
   let left = 0;
-  let eaten = 0;
   let opened = 0;
   const show = () => {
     closed.visible = state === 'closed';
@@ -126,9 +125,6 @@ export const createParcels = ({hit, onEat, onToys, onMint, annoy, say, random = 
   const isNear = ({position}: Visitor) => position.x < 0.67 && position.z > 4.6;
   return {
     object,
-    get eaten() {
-      return eaten;
-    },
     /** Колькі пасылак адкрылі каты і хазяйка. */
     get opened() {
       return opened;
@@ -175,10 +171,7 @@ export const createParcels = ({hit, onEat, onToys, onMint, annoy, say, random = 
     teeth: (cat: Visitor): Extra[] => (state !== 'open' || left === 0 || !isNear(cat) ? [] : [{at: {...PARCEL_SPOT, y: TOP}, radius: 0.1, label: CARGO[cargo].label, isLow: true, act: () => {
       left--;
       if (cargo === 'mint') onMint(cat.name);
-      else {
-        onEat(cat.name);
-        eaten++;
-      }
+      else onEat(cat.name);
       // піца была для хазяйкі
       if (cargo === 'pizza') annoy('dish', cat.name);
       if (cargo !== 'food') say(cat.name, CARGO[cargo].bite);
@@ -187,7 +180,7 @@ export const createParcels = ({hit, onEat, onToys, onMint, annoy, say, random = 
     }}]),
     tidy: () => {
       state = 'none';
-      left = eaten = opened = 0;
+      left = opened = 0;
       show();
     },
   };

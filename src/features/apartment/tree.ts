@@ -5,7 +5,7 @@ import {NO_INK_LAYER, toon} from '../art-style';
 import type {Breakage, ThingKind} from './things';
 
 /** Цацка на галінцы. take здымае яе з ёлкі і аддае асобны прадмет, hang вешае назад. */
-export type Toy = {name: string; kind: ThingKind; at: Vector3; radius: number; height: number; take: () => Object3D; hang: () => void; breaks?: Breakage};
+type Toy = {name: string; kind: ThingKind; at: Vector3; radius: number; height: number; take: () => Object3D; hang: () => void; breaks?: Breakage};
 
 /** Асобная гірлянда на ёлцы. Перажаваў адну лямпачку — гасне ўся. bulb — нумар лямпачкі. */
 export type Chain = {name: string; bulbs: Vector3[]; /** Кот яе жуе: гірлянда міргае. null — адпусціў. */ chew: (bulb: number | null) => void; cut: (bulb: number) => void; mend: () => void};
