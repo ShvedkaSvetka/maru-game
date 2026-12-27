@@ -40,9 +40,9 @@ const snowyRoof = (size: Spot, ridge: number, [x, y, z]: Spot, color: string, is
   return [roof(size, ridge, [x, y, z], color, isAcross), roof([top[0] * 1.05, h * part * 1.04, long * 1.05], ridge / (ridge + (1 - ridge) * part || 1), [x, y + h * (1 - part) + 0.03, z], SNOW, isAcross)];
 };
 /** Барочны шлем вежы: цыбуліна, ліхтар і шпіль. */
-const helmet = (wide: number, tall: number, [x, y, z]: Spot, color = COPPER) => {
+const helmet = (wide: number, tall: number, [x, y, z]: Spot) => {
   const profile = [[1, 0], [1.02, 0.05], [0.78, 0.13], [0.72, 0.2], [0.8, 0.27], [0.7, 0.36], [0.36, 0.44], [0.3, 0.47], [0.3, 0.6], [0.4, 0.62], [0.38, 0.68], [0.16, 0.76], [0.07, 0.8], [0.03, 1], [0, 1]];
-  const mesh = new Mesh(new LatheGeometry(profile.map(([r, h]) => new Vector2(r * wide, h * tall)), 20), toon(color));
+  const mesh = new Mesh(new LatheGeometry(profile.map(([r, h]) => new Vector2(r * wide, h * tall)), 20), toon(COPPER));
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
   const ball = new Mesh(new SphereGeometry(wide * 0.09, 12, 10), toon(GOLD));
