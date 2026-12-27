@@ -79,7 +79,6 @@ export const createCuriosities = ({doors, hit, annoy, irritate, say, strokeOf, o
 
   return {
     object,
-    birds,
     parcels,
     giveFishBack: fish.giveBack,
     /** Дзе ляжыць неадкрытая пасылка. */

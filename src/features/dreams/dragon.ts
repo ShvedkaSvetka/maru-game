@@ -133,7 +133,7 @@ export const createDragon = () => {
 
   let [phase, fear, breath] = [0, 0, 0];
   return {
-    object, head,
+    object,
     pose: (dt: number, {state, speed, time}: Dragon) => {
       const isScared = state === 'shock' || state === 'flee' || state === 'home';
       phase += dt * (2.2 + speed * 5.5);
@@ -173,7 +173,7 @@ export const createBreath = (glow: Texture | null) => {
   const puffs = Array.from({length: PUFFS}, (_, i) => {
     const puff = createHalo(glow, ['#ffb04a', '#ff7a3c', '#ffe08a', '#ff9ad5'][i % 4], 0.3, 0);
     puff.visible = false;
-    return {puff, age: 9, x: 0, z: 0, spread: 0, lift: 0};
+    return {puff, age: 9, x: 0, z: 0, lift: 0};
   });
   return {
     object: withoutInk(new Group().add(...puffs.map(({puff}) => puff))),

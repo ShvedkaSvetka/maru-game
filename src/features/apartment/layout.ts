@@ -123,7 +123,7 @@ export const TRACK = {x: -2.16, z: 3.14, rx: 0.42, rz: 0.47} as const;
 /** Снежны шар на тумбе пад тэлевізарам. */
 export const GLOBE = {x: -2.44, y: 0.46, z: 1.94, radius: 0.075} as const;
 /** Снегавік на балконе, за кандыцыянерам. */
-export const SNOWMAN = {x: 2.36, z: -0.62, radius: 0.15} as const;
+export const SNOWMAN = {x: 2.36, z: -0.62} as const;
 /** Святочныя стравы на кухоннай стальніцы. */
 export const DISHES = [{x: 1.47, y: 0.905, z: 2.73, radius: 0.1}, {x: 2.44, y: 0.905, z: 2.38, radius: 0.11}] as const;
 
