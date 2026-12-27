@@ -1,5 +1,4 @@
 import {CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace} from 'three';
-import type {Texture} from 'three';
 import {withoutInk} from './parts';
 
 type Paint = (g: CanvasRenderingContext2D, random: () => number) => void;
@@ -72,8 +71,10 @@ const FRAMES: readonly Paint[] = [
   },
 ];
 const FRAME_TIME = 5;
+/** Экран, метры. */
+const SCREEN = {width: 1.18, height: 0.66} as const;
 
-/** Экран тэлявізара: пакуль уключаны, ідзе мульцік або праграма, якую даюць. */
+/** Экран тэлявізара: пакуль уключаны, ідзе мульцік. */
 export const createTelevision = (x: number, y: number, z: number) => {
   const textures = FRAMES.map((paint) => {
     const canvas = document.createElement('canvas');
@@ -85,21 +86,19 @@ export const createTelevision = (x: number, y: number, z: number) => {
     return texture;
   });
   const material = new MeshBasicMaterial({map: textures[0]});
-  const screen = new Mesh(new PlaneGeometry(1.18, 0.66), material);
+  const screen = new Mesh(new PlaneGeometry(SCREEN.width, SCREEN.height), material);
   screen.position.set(x, y, z);
   screen.rotation.y = Math.PI / 2;
   const object = withoutInk(screen);
   object.visible = false;
-  let program: Texture | null = null;
   return {
     object,
-    setOn: (isOn: boolean, next: Texture | null = null) => {
-      object.visible = isOn;
-      program = next;
-    },
+    /** Дзе экран стаіць у кватэры: сюды кладуць сапраўдную старонку. */
+    screen: {world: object.matrixWorld, ...SCREEN},
+    setOn: (isOn: boolean) => (object.visible = isOn),
     update: (time: number) => {
-      material.map = program ?? textures[Math.floor(time / FRAME_TIME) % textures.length];
-      material.color.setScalar((program ? 1.05 : 1.15) + Math.sin(time * 7) * 0.04 + Math.sin(time * 17) * 0.03);
+      material.map = textures[Math.floor(time / FRAME_TIME) % textures.length];
+      material.color.setScalar(1.15 + Math.sin(time * 7) * 0.04 + Math.sin(time * 17) * 0.03);
     },
   };
 };

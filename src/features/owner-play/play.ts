@@ -61,7 +61,7 @@ const nearestMess = <T extends {id: string; at: Point}>(jobs: readonly T[], posi
 };
 
 /** Гулец вядзе хазяйку: хада, справы побач і тое, што яна зараз робіць. */
-export const createPlay = ({onNextVideo}: {/** Іншае відэа на тэлевізары. */ onNextVideo: () => void}) => {
+export const createPlay = (tv: {/** Што клавіша лапы зробіць з тэлевізарам. */ readonly label: string; press: () => void}) => {
   let order: Order | null = null;
   /** Што зрабіць адразу пасля гэтай справы. */
   let next: Order | null = null;
@@ -137,7 +137,7 @@ export const createPlay = ({onNextVideo}: {/** Іншае відэа на тэл
             : (order.errand === 'door' && summons !== 'door') || (order.errand === 'sink' && summons !== 'sink') || (order.errand === 'cook' && owner.dish?.stage !== 'cook'));
       if (isDone) [order, next] = [next, null];
       if (order?.kind === 'station' && order.errand === 'tv' && owner.place === 'tv' && owner.seat === 1) {
-        const video: Deed = {label: 'уключыць іншае відэа', at: {x: -2.6, y: 0.7, z: 1.5}, radius: 0.05, act: onNextVideo};
+        const video: Deed = {label: tv.label, at: {x: -2.6, y: 0.7, z: 1.5}, radius: 0.05, act: tv.press};
         deeds = {left: video, right: video};
       } else deeds = order || owner.walk.stage !== 'home' || owner.seat > 0 ? {left: null, right: null} : pickDeeds(owner, list(world), walls);
     },

@@ -1,62 +1,59 @@
 import type {Cargo} from '../curiosities';
-import {addressOf, pageFor} from './address';
+import {addressOf, frameOf, isOutside, pageFor, realOf, SITES} from './address';
 import type {Page} from './address';
+import {el, link, playerFrame} from './dom';
 import type {Store} from './notes';
 import {answerOf, countWords, ENOUGH, loadReport, saveReport, typeAsCat} from './report';
 import {askWeather, degrees} from './weather';
 
-type Child = Node | string;
-/** Элемент з тэкстам: усё, што набраў гулец, ідзе на старонку толькі як тэкст. */
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: Child[]) => {
-  const element = Object.assign(document.createElement(tag), props);
-  element.append(...children);
-  return element;
-};
-const link = (href: string, text: string) => el('a', {href, target: '_blank', rel: 'noopener noreferrer', textContent: text});
-
 /** cargo — што прывязе кур'ер. Без яго тавар ужо разабралі. */
-type Goods = {name: string; price: string; picture: string; cargo?: Cargo};
-type Shop = {title: string; slogan: string; site: string; goods: readonly Goods[]};
-const SHOPS: Record<'21vek' | 'garfield', Shop> = {
-  '21vek': {title: '21vek.by', slogan: 'Усё для дома перад Новым годам', site: 'https://www.21vek.by/', goods: [
-    {name: 'Набор цацак для катоў', price: '19,90 р.', picture: '🧶', cargo: 'toys'}, {name: 'Пыласос ад поўсці', price: '399 р.', picture: '🧹'},
-    {name: 'Чайнік, які кот не скіне', price: '89 р.', picture: '🫖'}, {name: 'Клавіятура з замком', price: '120 р.', picture: '⌨️'},
-  ]},
-  garfield: {title: 'garfield.by', slogan: 'Зоакрама для Марусі і Цімкі', site: 'https://garfield.by/', goods: [
-    {name: 'Корм, вялікая пачка', price: '42 р.', picture: '🐟', cargo: 'food'}, {name: 'Каціная мята', price: '7,50 р.', picture: '🌿', cargo: 'mint'},
-    {name: 'Мышкі і мячыкі', price: '12 р.', picture: '🐭', cargo: 'toys'}, {name: 'Кіпцюрадралка', price: '65 р.', picture: '🪵'},
-  ]},
+type Goods = {name: string; picture: string; cargo?: Cargo};
+/** Што з гэтых крам кур'ер прывозіць у гульню. */
+const SHOPS: Record<keyof typeof SITES, readonly Goods[]> = {
+  '21vek': [
+    {name: 'Набор цацак для катоў', picture: '🧶', cargo: 'toys'}, {name: 'Пыласос ад поўсці', picture: '🧹'},
+    {name: 'Чайнік, які кот не скіне', picture: '🫖'}, {name: 'Клавіятура з замком', picture: '⌨️'},
+  ],
+  garfield: [
+    {name: 'Корм, вялікая пачка', picture: '🐟', cargo: 'food'}, {name: 'Каціная мята', picture: '🌿', cargo: 'mint'},
+    {name: 'Мышкі і мячыкі', picture: '🐭', cargo: 'toys'}, {name: 'Кіпцюрадралка', picture: '🪵'},
+  ],
 };
 /** Як часта кот на клавіятуры нешта набірае, секунды. */
 const CAT_TYPING = 1.6;
 
 type World = {store: Store; /** Замова ў краме. */ onOrder: (cargo: Cargo) => void; /** Справаздача здадзеная. */ onSent: () => void; /** Хазяйка ўстае з-за кампутара. */ onClose: () => void};
 
-/** Экран кампутара: працоўны стол, Хром і справаздача. */
+/** Экран кампутара: працоўны стол, Chrome і справаздача. */
 export const createComputer = ({store, onOrder, onSent, onClose}: World) => {
   const panel = document.querySelector<HTMLDialogElement>('#computer')!;
   const part = <T extends HTMLElement>(name: string) => panel.querySelector<T>(`[data-${name}]`)!;
   const windows = {chrome: part('chrome'), report: part('report')};
   const [address, page, back, tab] = [part<HTMLInputElement>('address'), part('page'), part<HTMLButtonElement>('back'), part('tab')];
+  const out = part<HTMLAnchorElement>('out');
   const [text, words, answer, send] = [part<HTMLTextAreaElement>('text'), part('words'), part('answer'), part<HTMLButtonElement>('send')];
   type App = keyof typeof windows;
 
   const openApp = (app: App | null) => {
     for (const [name, element] of Object.entries(windows)) element.hidden = name !== app;
     part('desktop').hidden = app !== null;
-    if (app === 'chrome') address.focus();
-    else if (app === 'report') text.focus();
+    if (app === 'chrome') {
+      if (!page.hasChildNodes()) draw();
+      address.focus();
+    }    else if (app === 'report') text.focus();
     else part<HTMLButtonElement>('open-chrome').focus();
   };
 
-  // Хром
+  // Chrome
   let history: Page[] = [{kind: 'start'}];
   /** Нумар старонкі: адказ пра надвор'е, які спазніўся, не перапісвае іншую. */
   let visit = 0;
-  const drawShop = ({title, slogan, site, goods}: Shop) => [
-    el('p', {className: 'mark'}, 'Гульнёвая старонка: замовы толькі ў гульні, грошы не бяруць. Сапраўдны сайт: ', link(site, title)),
-    el('h3', {textContent: title}), el('p', {textContent: slogan}),
-    el('ul', {className: 'goods'}, ...goods.map(({name, price, picture, cargo}) => {
+  /** Гулец перайшоў па спасылцы ўнутры сапраўднай старонкі. */
+  let isAstray = false;
+  const drawShop = (shop: keyof typeof SITES) => [
+    el('p', {}, 'Сапраўдны сайт адкрываецца ў новай укладцы: ', link(SITES[shop], new URL(SITES[shop]).host)),
+    el('h3', {textContent: 'Замова ў гульні'}), el('p', {textContent: 'Гэта прывязе кур\'ер да катоў. Грошы не бяруцца.'}),
+    el('ul', {className: 'goods'}, ...SHOPS[shop].map(({name, picture, cargo}) => {
       const button = el('button', {type: 'button', textContent: cargo ? 'Замовіць' : 'Разабралі', disabled: !cargo});
       if (cargo) button.addEventListener('click', () => {
         onOrder(cargo);
@@ -64,7 +61,7 @@ export const createComputer = ({store, onOrder, onSent, onClose}: World) => {
         button.textContent = 'Замоўлена!';
         status.textContent = 'Кур\'ер ужо едзе: хутка пазвоніць у дзверы.';
       });
-      return el('li', {}, el('span', {className: 'picture', textContent: picture, ariaHidden: 'true'}), el('b', {textContent: name}), el('span', {textContent: price}), button);
+      return el('li', {}, el('span', {className: 'picture', textContent: picture, ariaHidden: 'true'}), el('b', {textContent: name}), button);
     })),
     status,
   ];
@@ -80,28 +77,43 @@ export const createComputer = ({store, onOrder, onSent, onClose}: World) => {
       el('p', {className: 'mark'}, 'Даныя: ', link('https://open-meteo.com/', 'open-meteo.com')),
     );
   };
-  const drawSearch = (query: string) => {
-    const encoded = encodeURIComponent(query);
-    const frame = el('iframe', {title: `Вікіпедыя: ${query}`, src: `https://be.wikipedia.org/w/index.php?search=${encoded}`, referrerPolicy: 'no-referrer'});
-    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups');
-    return [el('p', {className: 'mark'}, 'Беларуская Вікіпедыя. У новай укладцы: ', link(`https://www.google.com/search?q=${encoded}`, `шукаць «${query}» у Google`)), frame];
+  /** Сапраўдная старонка з інтэрнэту ў акне Chrome. */
+  const drawFrame = (now: Page, src: string) => {
+    if (now.kind === 'video') return [playerFrame(src, 'Відэа на YouTube')];
+    const frame = el('iframe', {title: tab.textContent, src, referrerPolicy: 'no-referrer'});
+    // гульню старонка не чапае, а новыя ўкладкі адкрывае звычайныя
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
+    const hint = el('p', {className: 'mark', hidden: now.kind !== 'link', textContent: `Старонка пустая? Значыць, сайт не дазваляе паказваць сябе ў гульні. ${now.kind === 'link' ? 'Націсніце' : 'Вярніцеся стрэлкай і націсніце'} «У новай укладцы».`});
+    let isLoaded = false;
+    frame.addEventListener('load', () => {
+      if (isLoaded && document.activeElement === frame) {
+        isAstray = true;
+        hint.hidden = false;
+      }
+      isLoaded = true;
+    });
+    return [hint, frame];
   };
   const draw = () => {
     const now = history[history.length - 1];
     const number = ++visit;
+    const [src, real] = [frameOf(now), realOf(now)];
+    isAstray = false;
     address.value = addressOf(now);
-    back.disabled = history.length < 2;
     status.textContent = '';
     page.scrollTop = 0;
-    tab.textContent = now.kind === 'start' ? 'Новая ўкладка' : now.kind === 'weather' ? 'Надвор\'е ў Кракаве' : addressOf(now);
-    page.classList.toggle('framed', now.kind === 'search');
-    if (now.kind === '21vek' || now.kind === 'garfield') page.replaceChildren(...drawShop(SHOPS[now.kind]));
-    else if (now.kind === 'weather') void drawWeather(number);
-    else if (now.kind === 'search') page.replaceChildren(...drawSearch(now.query));
-    else if (now.kind === 'link') page.replaceChildren(el('h3', {textContent: new URL(now.url).host}), el('p', {textContent: 'Гэты сайт адкрываецца ў сапраўдным браўзеры, у новай укладцы. Гульня пачакае.'}), el('p', {}, link(now.url, 'Адкрыць сайт')));
-    else page.replaceChildren(el('h3', {textContent: 'Што паглядзім?'}), el('p', {textContent: 'Напішыце ўверсе адрас або што шукаць, ці адкрыйце закладку.'}));
+    tab.textContent = now.kind === 'start' ? 'Google' : now.kind === 'weather' ? 'Надвор\'е ў Кракаве' : now.kind === 'search' ? `${now.query} — Google` : now.kind === 'video' ? 'YouTube' : addressOf(now);
+    out.hidden = real === null;
+    if (real) out.href = real;
+    page.classList.toggle('framed', src !== null);
+    if (now.kind === 'weather') void drawWeather(number);
+    else if (now.kind === '21vek' || now.kind === 'garfield') page.replaceChildren(...drawShop(now.kind));
+    else if (src) page.replaceChildren(...drawFrame(now, src));
+    else if (real) page.replaceChildren(el('h3', {textContent: new URL(real).host}), el('p', {textContent: 'Гэты сайт не дазваляе паказваць сябе ў гульні, таму ён адкрываецца ў новай укладцы.'}), el('p', {}, link(real, 'Адкрыць сайт')));
   };
   const visitPage = (next: Page) => {
+    const real = realOf(next);
+    if (real && isOutside(next)) window.open(real, '_blank', 'noopener');
     history = [...history.slice(-20), next];
     draw();
   };
@@ -112,11 +124,11 @@ export const createComputer = ({store, onOrder, onSent, onClose}: World) => {
     panel.focus();
   });
   back.addEventListener('click', () => {
-    if (history.length > 1) history.pop();
+    // спачатку назад да старонкі, з якой пайшлі па спасылках
+    if (!isAstray && history.length > 1) history.pop();
     draw();
   });
-  for (const mark of panel.querySelectorAll<HTMLButtonElement>('[data-mark]')) mark.addEventListener('click', () => visitPage({kind: mark.dataset.mark as '21vek' | 'garfield' | 'weather'}));
-  draw();
+  for (const mark of panel.querySelectorAll<HTMLButtonElement>('[data-mark]')) mark.addEventListener('click', () => visitPage({kind: mark.dataset.mark as '21vek' | 'garfield' | 'weather' | 'start'}));
 
   // справаздача
   let report = loadReport(store);
@@ -158,7 +170,11 @@ export const createComputer = ({store, onOrder, onSent, onClose}: World) => {
   return {
     setOpen: (isOpen: boolean) => {
       if (panel.open === isOpen) return;
-      if (!isOpen) return panel.close();
+      if (!isOpen) {
+        // адышла ад кампутара: старонка змаўкае
+        page.replaceChildren();
+        return panel.close();
+      }
       panel.show();
       openApp(null);
     },

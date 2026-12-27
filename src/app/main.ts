@@ -160,7 +160,7 @@ const isPetted = (name: CatName) => owner.pet === name || curiosities.pet === na
 /** Гуляюць хазяйкай: што яна робіць па загадзе, тэлявізар, шафы, пачастункі, нататкі і кампутар. */
 const SHOWS = ['Зноў экстрасэнсы?!', 'Ды што ж такое…', 'YouTube, ну калі ласка!', 'Добра, гляджу экстрасэнсаў'];
 const youtube = createYoutube({onShow: (count) => speak('owner', SHOWS[(count - 1) % SHOWS.length])});
-const play = createPlay({onNextVideo: youtube.next});
+const play = createPlay(youtube);
 const treats = createTreats({hit: sounds.hit, say: speak, onEat: (name) => needs.feed(name)});
 /** Нерухомае ў кватэры з улікам дзвярэй і скрынак. */
 let ground: readonly Obstacle[] = OBSTACLES;
@@ -578,7 +578,7 @@ const DOING: Record<Errand, string> = {work: 'працуе', table: 'накры�
 /** Хатнія справы па першым слове id. */
 const CHORES: Record<string, {does: string; says: string}> = {food: {does: 'насыпае корм', says: 'Зараз насыплю корму'}, water: {does: 'мяняе ваду', says: 'Памяняю вадзічку'}, litter: {does: 'чысціць латок', says: 'Пачышчу латок'}, floor: {does: 'выцірае падлогу', says: 'Ой, хто гэта зрабіў?!'}, mess: {does: 'прыбірае за катамі', says: 'Зараз прыбяру'}, door: {does: 'зачыняе балкон', says: 'Холадна ж!'}, open: {does: 'шукае нешта ў шафе', says: 'Што тут у нас?'}, serve: {does: 'корміць катоў', says: ''}};
 const choreOf = (id: string) => CHORES[id.split(':')[0]];
-const nameDoing = () => (isOut(owner.walk) ? 'на шпацыры' : owner.mess !== null ? (owner.mess < TIDYING.scold ? 'сварыцца за рэчы на стале' : 'збірае рэчы са стала') : owner.walk.stage === 'undress' ? 'вярнулася дадому' : owner.errand === 'chore' && owner.chore ? choreOf(owner.chore.id).does : youtube.stage === 'title' || youtube.stage === 'show' ? 'глядзіць экстрасэнсаў' : DOING[owner.errand]);
+const nameDoing = () => (isOut(owner.walk) ? 'на шпацыры' : owner.mess !== null ? (owner.mess < TIDYING.scold ? 'сварыцца за рэчы на стале' : 'збірае рэчы са стала') : owner.walk.stage === 'undress' ? 'вярнулася дадому' : owner.errand === 'chore' && owner.chore ? choreOf(owner.chore.id).does : youtube.isPsychic ? 'глядзіць экстрасэнсаў' : DOING[owner.errand]);
 /** Столькі метраў вакол сябе яна прыбірае за адзін раз. */
 const SWEEP = 1.1;
 const messJob = (at: Point): Job => ({id: `mess:${at.x.toFixed(1)}:${at.z.toFixed(1)}`, at, isCare: false});
@@ -1011,7 +1011,7 @@ const aimOwner = (dt: number) => {
     root: figure.root.position, head, yaw: ownerSteering.yaw, look: looks.owner, zoom, view: shown,
     // у шафу глядзім прама на паліцу
     tilt: work && shown === 'eyes' ? Math.atan2(head.y - work.y, Math.hypot(work.x - head.x, work.z - head.z)) : undefined,
-    stage: youtube.stage ? TV_VIEWS[shown] : isOpening ? cupboard : treats.isOn ? feast : null,
+    stage: youtube.isOn ? TV_VIEWS[shown] : isOpening ? cupboard : treats.isOn ? feast : null,
   }, dt);
 };
 
@@ -1034,7 +1034,7 @@ const poseOwner = (dt: number) => {
   figure.root.visible = owner.walk.stage !== 'away';
   figure.setOutdoor(isDressed(owner.walk));
   figure.setSeat(owner.seat);
-  apartment.television.setOn(owner.place === 'tv' && owner.seat === 1, youtube.stage ? youtube.texture : null);
+  apartment.television.setOn(owner.place === 'tv' && owner.seat === 1);
   apartment.monitor.show(owner.place !== 'work' || owner.seat < 1 ? 'off' : desk.on ? 'cat' : 'work');
   figure.setBrush(owner.isBrushing);
   figure.setFishSoup(owner.dish !== null);
@@ -1159,6 +1159,7 @@ renderer.setAnimationLoop((now) => {
   showDesk(dt);
   const screen = fullScreen();
   const {camera} = view === 'home' ? homeCamera : isMistress ? ownerCamera : cameras[mine()];
+  youtube.place(camera, apartment.television.screen);
   // уласную галаву знутры не малюем
   const isInside = camera === ownerCamera.camera && ownerCamera.isEyes;
   figure.head.visible = !isInside;

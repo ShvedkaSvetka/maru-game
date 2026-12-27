@@ -88,6 +88,14 @@
         <button type="button" data-copy>Скапіяваць</button>
       </div>
     </section>
+    <section id="tv" aria-label="YouTube на тэлевізары" hidden>
+      <div class="shelf" data-shelf>
+        <form data-find><b><i aria-hidden="true"></i>YouTube</b><input data-field aria-label="Спасылка на відэа ці пошук" placeholder="Спасылка на відэа ці што шукаць" autocomplete="off" spellcheck="false" /><button type="submit">Уключыць</button></form>
+        <p data-note role="status"></p>
+        <ul data-videos></ul>
+      </div>
+      <div class="player" data-player></div>
+    </section>
     <dialog id="notes" aria-labelledby="notes-title">
       <h2 id="notes-title">Нататкі</h2>
       <ul></ul>
@@ -99,13 +107,13 @@
     </dialog>
     <dialog id="computer" aria-label="Кампутар" tabindex="-1">
       <div class="desktop" data-desktop>
-        <button type="button" class="app" data-open-chrome><i class="chrome" aria-hidden="true"></i>Хром</button>
+        <button type="button" class="app" data-open-chrome><i class="chrome" aria-hidden="true"></i>Chrome</button>
         <button type="button" class="app" data-open-report><i class="paper" aria-hidden="true"></i>Справаздача</button>
       </div>
-      <section class="window" data-chrome aria-label="Хром" hidden>
-        <header><b data-tab>Новая ўкладка</b><button type="button" data-hide aria-label="Згарнуць Хром">×</button></header>
-        <form class="address" data-search><button type="button" data-back aria-label="Назад">←</button><input data-address aria-label="Адрас ці пошук" placeholder="Адрас ці пошук" autocomplete="off" spellcheck="false" /><button type="submit">Адкрыць</button></form>
-        <nav aria-label="Закладкі"><button type="button" data-mark="21vek">21vek.by</button><button type="button" data-mark="garfield">garfield.by</button><button type="button" data-mark="weather">Надвор'е ў Кракаве</button></nav>
+      <section class="window" data-chrome aria-label="Chrome" hidden>
+        <header><b class="tab" data-tab>Google</b><button type="button" data-hide aria-label="Згарнуць Chrome">×</button></header>
+        <form class="address" data-search><button type="button" data-back aria-label="Назад">←</button><input data-address aria-label="Адрас ці пошук" placeholder="Шукайце ў Google або ўвядзіце адрас" autocomplete="off" spellcheck="false" /><button type="submit">Адкрыць</button><a data-out target="_blank" rel="noopener noreferrer">У новай укладцы ↗</a></form>
+        <nav aria-label="Закладкі"><button type="button" data-mark="start">Google</button><button type="button" data-mark="21vek">21vek.by</button><button type="button" data-mark="garfield">garfield.by</button><button type="button" data-mark="weather">Надвор'е ў Кракаве</button></nav>
         <div class="page" data-page></div>
       </section>
       <section class="window" data-report aria-label="Справаздача" hidden>

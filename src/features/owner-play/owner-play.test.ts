@@ -1,3 +1,4 @@
+import {Matrix4, PerspectiveCamera} from 'three';
 import {describe, expect, it} from 'vitest';
 import {isInside, isWalledOff, pushOut} from '../../shared/collision';
 import type {Point} from '../../shared/collision';
@@ -8,7 +9,7 @@ import type {Bed, Cat} from '../cat-movement';
 import {CHORE, createOwner, OWNER_RADIUS, solidOf, stepOwner} from '../owner';
 import type {Owner} from '../owner';
 import {findPath} from '../../shared/path';
-import {addressOf, pageFor} from './address';
+import {addressOf, frameOf, isOutside, pageFor, realOf} from './address';
 import {createCupboards, RESTOCK} from './cupboards';
 import {addNote, LIMITS, loadNotes} from './notes';
 import {createPlay} from './play';
@@ -17,7 +18,8 @@ import {createPranks, PRANK, PRANK_PLACES} from './pranks';
 import {answerOf, countWords, ENOUGH, loadReport, saveReport, typeAsCat} from './report';
 import {createTreats, EATING, findSeats, WAITING} from './treats';
 import {degrees, readWeather, skyOf} from './weather';
-import {PROGRAM, stageAt} from './youtube';
+import {fitScreen} from './screen-fit';
+import {videoIdOf, VIDEOS} from './videos';
 
 const STEP = 1 / 60;
 const STILL: Point = {x: 0, z: 0};
@@ -30,7 +32,7 @@ const standing = (at: Point, heading = 0): Owner => ({...createOwner(), position
 const createGame = (start: Owner, change: Partial<PlayWorld> = {}) => {
   let owner = start;
   let videos = 0;
-  const play = createPlay({onNextVideo: () => videos++});
+  const play = createPlay({label: 'усе відэа', press: () => videos++});
   const run = (seconds: number, direction: Point = STILL) => {
     for (let i = 0; i < seconds / STEP; i++) {
       const world = {cats: [], jobs: [], summons: null, plan: () => null, parcel: null, ...change};
@@ -263,10 +265,10 @@ describe('нататкі', () => {
   });
 });
 
-describe('Хром', () => {
+describe('Chrome', () => {
   it.each([
     ['21vek.by', '21vek'], ['21век by', '21vek'], ['https://www.21vek.by/', '21vek'], ['garfield.by', 'garfield'], ['гарфилд by', 'garfield'], ['погода в кракове', 'weather'], ['надвор\'е ў Кракаве', 'weather'],
-    ['коцікі', 'search'], ['як расчасаць ката?', 'search'], ['example.com/a', 'link'], ['', 'start'], ['надвор\'е ў Мінску', 'search'],
+    ['коцікі', 'search'], ['як расчасаць ката?', 'search'], ['example.com/a', 'link'], ['https://youtu.be/8olun9Udw68', 'video'], ['youtube.com', 'link'], ['', 'start'], ['надвор\'е ў Мінску', 'search'],
   ])('%s → %s', (text, kind) => {
     expect(pageFor(text).kind).toBe(kind);
   });
@@ -274,6 +276,23 @@ describe('Хром', () => {
   it('небяспечны адрас не робіцца спасылкай', () => {
     for (const text of ['javascript:alert(1)', 'data:text/html,hi', 'file:///etc/passwd']) expect(pageFor(text).kind).toBe('search');
     expect(addressOf(pageFor('example.com'))).toBe('https://example.com/');
+  });
+
+  it('пошук і пачатак — сапраўдны Google, сайты — сапраўдныя старонкі', () => {
+    expect(frameOf(pageFor(''))).toContain('https://www.google.com/webhp');
+    expect(frameOf(pageFor('коцікі & ко'))).toMatch(/^https:\/\/www\.google\.com\/search\?.*q=%D0%BA.*%26/);
+    expect(frameOf(pageFor('be.wikipedia.org'))).toBe('https://be.wikipedia.org/');
+    expect(realOf(pageFor('коцікі'))).toMatch(/^https:\/\/www\.google\.com\/search\?q=/);
+    expect(realOf(pageFor('надвор\'е'))).toBeNull();
+  });
+
+  it.each(['21vek.by', 'garfield.by', 'youtube.com', 'https://www.google.com/maps', 'http://example.com'])('%s адкрываецца толькі ў новай укладцы', (text) => {
+    expect(isOutside(pageFor(text))).toBe(true);
+    expect(realOf(pageFor(text))).toMatch(/^https?:/);
+  });
+
+  it.each(['', 'коцікі', 'надвор\'е', 'example.com', 'notyoutube.com', 'https://youtu.be/8olun9Udw68'])('«%s» застаецца ў гульні', (text) => {
+    expect(isOutside(pageFor(text))).toBe(false);
   });
 
   it('чытае адказ пра надвор\'е', () => {
@@ -306,6 +325,52 @@ describe('справаздача', () => {
   });
 });
 
-it('на тэлявізары спачатку YouTube, а потым экстрасэнсы', () => {
-  expect([0, PROGRAM.menu, PROGRAM.menu + PROGRAM.loading, 60].map(stageAt)).toEqual(['menu', 'loading', 'title', 'show']);
+describe('YouTube', () => {
+  it.each([
+    'https://www.youtube.com/watch?v=8olun9Udw68&t=5s', 'youtube.com/watch?app=desktop&v=8olun9Udw68', 'https://m.youtube.com/watch?v=8olun9Udw68',
+    'https://youtu.be/8olun9Udw68?si=abc', 'https://www.youtube.com/shorts/8olun9Udw68', 'https://www.youtube.com/live/8olun9Udw68', ' https://www.youtube.com/embed/8olun9Udw68 ',
+  ])('пазнае відэа ў %s', (text) => {
+    expect(videoIdOf(text)).toBe('8olun9Udw68');
+  });
+
+  it.each(['ёга для спіны', '', 'https://www.youtube.com/', 'https://www.youtube.com/watch?v=x"><b>', 'https://evil.com/watch?v=8olun9Udw68', 'https://youtube.com.evil.com/watch?v=8olun9Udw68', 'javascript:alert(1)'])('«%s» — не відэа', (text) => {
+    expect(videoIdOf(text)).toBeNull();
+  });
+
+  it('на паліцы толькі сапраўдныя нумары без паўтораў', () => {
+    for (const {id} of VIDEOS) expect(videoIdOf(`https://youtu.be/${id}`)).toBe(id);
+    expect(new Set(VIDEOS.map(({id}) => id)).size).toBe(VIDEOS.length);
+  });
+});
+
+describe('старонка на экране тэлявізара', () => {
+  const screen = {world: new Matrix4(), width: 1.18, height: 0.66};
+  const [page, view] = [{width: 1000, height: 559}, {width: 800, height: 600}];
+  const cameraAt = (z: number, x = 0) => {
+    const camera = new PerspectiveCamera(60, view.width / view.height, 0.03, 60);
+    camera.position.set(x, 0, z);
+    camera.lookAt(0, 0, 0);
+    return camera;
+  };
+  /** Куды браўзер паставіць піксель старонкі. */
+  const put = (css: string, x: number, y: number) => {
+    const m = css.slice(9, -1).split(',').map(Number);
+    const w = m[3] * x + m[7] * y + m[15];
+    return [(m[0] * x + m[4] * y + m[12]) / w, (m[1] * x + m[5] * y + m[13]) / w];
+  };
+
+  it('сярэдзіна старонкі — у сярэдзіне экрана, левы верхні вугал — злева зверху', () => {
+    const css = fitScreen(cameraAt(1.2, 0.4), screen, page, view)!;
+    const [x, y] = put(css, page.width / 2, page.height / 2);
+    expect([x, y]).toEqual([expect.closeTo(400, 1), expect.closeTo(300, 1)]);
+    const [left, top] = put(css, 0, 0);
+    expect(left).toBeLessThan(400);
+    expect(top).toBeLessThan(300);
+  });
+
+  it('экран за спінай не паказвае', () => {
+    const camera = cameraAt(1.2);
+    camera.lookAt(0, 0, 5);
+    expect(fitScreen(camera, screen, page, view)).toBeNull();
+  });
 });
