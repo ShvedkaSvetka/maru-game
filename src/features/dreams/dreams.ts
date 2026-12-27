@@ -85,7 +85,8 @@ export const createDreams = ({models, hit, say, onCatch, random = Math.random, g
       return Math.max(0, 1 - current.time / NIGHT.fade, current.ending === null ? 0 : 1 - current.ending / NIGHT.fade);
     },
     /** Сны ідуць па чарзе, першы — Вавель. */
-    start: (name: DreamName = ORDER[(last === null ? 0 : ORDER.indexOf(last) + 1) % ORDER.length]) => {
+    start: () => {
+      const name = ORDER[(last === null ? 0 : ORDER.indexOf(last) + 1) % ORDER.length];
       last = name;
       current = {name, dream: enter(name), time: 0, tally: {marusia: 0, timka: 0}, ending: null};
       hit('jingle', 1);
