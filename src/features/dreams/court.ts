@@ -32,7 +32,7 @@ const PAW_PAUSE = 0.35;
 /** reach — як блізка трэба пашыпець, last — колькі кот выгінаецца, pause — калі можна зноў. */
 export const HISS = {reach: 2.3, last: 0.7, pause: 1.1} as const;
 /** Колькі секунд кот чхае ад дыму. */
-export const SNEEZE = 1.1;
+const SNEEZE = 1.1;
 const MOUSE = {walk: 1.05, run: 2.1, tired: 1.45, wind: 1.1, radius: 0.08, dazed: 1.2} as const;
 /** Адкуль мышка чуе небяспеку. */
 const EARS = {run: 1.3, sneak: 0.55, dragon: 1.5, hiss: 1.5} as const;

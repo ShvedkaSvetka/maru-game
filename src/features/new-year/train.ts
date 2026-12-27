@@ -7,7 +7,7 @@ import type {Spot, World} from './types';
 const SPEED = 0.34;
 const GAP = 0.135;
 /** Цягнік сам рушыць праз столькі секунд і столькі едзе. */
-export const TRIPS = {first: 12, pause: 40, last: 35} as const;
+const TRIPS = {first: 12, pause: 40, last: 35} as const;
 const BUMP = 0.17;
 
 /** Пункт на авале і кірунак руху. */

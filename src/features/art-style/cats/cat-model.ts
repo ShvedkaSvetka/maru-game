@@ -555,4 +555,4 @@ export const createCatModel = (cat: CatName): CatModel => {
 /** Месца галавы адносна шыйнай косткі. */
 const headOffset = (cat: CatName): [number, number, number] => (cat === 'timka' ? [0, 0.047, 0.048] : [0, 0.053, 0.052]);
 
-export type {CatName, PoseName};
+export type {CatName};

@@ -95,9 +95,9 @@ export const shelfSpot = ({hole, shelf, side}: Cupboard) => ({x: side === 'minX'
 export const LAMPS = [{x: TABLE.x, z: TABLE.z, radius: 0.5}, {x: -4.284, z: 2.1, radius: 0.44}] as const;
 
 /** Крохкае і цвёрдае на мэблі: лямпа-зорка, домік-свяцільнік, манітор. Кот абыходзіць іх, а не праходзіць скрозь. */
-export const STAR_LAMP = rect(-2.68, -2.3, 0.15, 0.6);
-export const LITTLE_HOUSE = rect(-2.6, -2.42, 2.12, 2.3);
-export const MONITOR = rect(-3.06, -2.83, 0.38, 1.02);
+const STAR_LAMP = rect(-2.68, -2.3, 0.15, 0.6);
+const LITTLE_HOUSE = rect(-2.6, -2.42, 2.12, 2.3);
+const MONITOR = rect(-3.06, -2.83, 0.38, 1.02);
 
 type SleepingPlace = {name: string; place: Point & {y: number}; heading: number; entrances: Point[]};
 /** Дзе хто спіць. Першае месца — звычайнае, на ложку; другое — на канапе: Цімка на пледзе, Маруся пасярэдзіне. */
@@ -128,7 +128,7 @@ export const SNOWMAN = {x: 2.36, z: -0.62} as const;
 export const DISHES = [{x: 1.47, y: 0.905, z: 2.73, radius: 0.1}, {x: 2.44, y: 0.905, z: 2.38, radius: 0.11}] as const;
 
 /** Адкрытая частка балкона за кухняй: туды каты трапляюць праз дзверы. */
-export const BALCONY = {minX: 0.8, maxX: 2.66, minZ: -1.71, maxZ: -0.3} as const;
+const BALCONY = {minX: 0.8, maxX: 2.66, minZ: -1.71, maxZ: -0.3} as const;
 /** Кандыцыянер на балконе: на яго можна заскочыць. */
 export const FAN = {...rect(1.84, 2.56, -1.42, -0.98), top: 0.88} as const;
 /** Уся кватэра разам з балконам. Без адчыненых дзвярэй туды не прайсці. */

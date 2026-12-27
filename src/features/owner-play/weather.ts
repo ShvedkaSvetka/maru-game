@@ -2,7 +2,7 @@
 const URL = 'https://api.open-meteo.com/v1/forecast?latitude=50.06&longitude=19.94&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Europe%2FWarsaw&forecast_days=4';
 const TIMEOUT = 8000;
 
-export type Day = {name: string; sky: string; most: number; least: number};
+type Day = {name: string; sky: string; most: number; least: number};
 export type Weather = {now: number; sky: string; wind: number; days: Day[]};
 
 const SKIES: readonly (readonly [number, string])[] = [[0, 'ясна'], [2, 'невялікая воблачнасць'], [3, 'хмарна'], [48, 'туман'], [57, 'імжа'], [67, 'дождж'], [77, 'снег'], [82, 'ліўні'], [86, 'снегапад'], [99, 'навальніца']];

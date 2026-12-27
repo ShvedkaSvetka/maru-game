@@ -7,7 +7,7 @@ import {createHalo, isLit} from './scenery';
 import type {Pane} from './scenery';
 
 type Spot = [number, number, number];
-export const SNOW = '#e9eefb';
+const SNOW = '#e9eefb';
 const LIME = '#efe2c6';
 const STONE = '#d9c8ac';
 const BRICK = '#b8604a';

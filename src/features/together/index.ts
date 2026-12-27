@@ -1,4 +1,4 @@
-export {isInvited, toLink} from './code';
+export {isInvited} from './code';
 export {actionOf, isGuestKey} from './controls';
 export type {Action} from './controls';
 export {answerInvite} from './link';

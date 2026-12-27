@@ -13,7 +13,7 @@ export type Find = Treat | 'mouse';
 /** Праз колькі секунд пустая шафа зноў нешта мае. */
 export const RESTOCK = 80;
 /** Калі пасля пачатку справы дзверы адчыняюцца і калі зачыняюцца. */
-export const DOOR = {open: 0.35, close: 2.9} as const;
+const DOOR = {open: 0.35, close: 2.9} as const;
 const FINDS: readonly Find[] = [...(Object.keys(TREATS) as Treat[]), 'mouse'];
 
 type World = {doors: Record<CupboardId, Hinge>; hit: (noise: Noise, force: number) => void; onFind: (find: Find | null, id: CupboardId) => void; random?: () => number};

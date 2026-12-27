@@ -10,7 +10,7 @@ import {createQuarter} from './quarter';
 import {createGreyTile, createMarble, createRibs, createStone, createTileFloor, createWoodFloor} from './textures';
 
 const PAINT: Record<RoomName, string> = {living: '#d8c9b5', hall: '#dcd1c2', bedroom: '#b6afa4', wardrobe: '#d6cdbf', bathroom: '#cdc2b2', toilet: '#cdc2b2'};
-export const GREEN = '#3b7867';
+const GREEN = '#3b7867';
 const OUTSIDE = '#8b8894';
 const CAP = '#f3e9dc';
 const WHITE = '#f1ebe3';

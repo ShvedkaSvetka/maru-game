@@ -14,7 +14,7 @@ export type Order = {kind: 'station'; errand: Exclude<Errand, 'free' | 'chore' |
 export type Deed = {label: string; at: Spot; radius: number; act: () => void};
 
 /** Дакуль яна дацягваецца позіркам і рукой. */
-export const REACH = 1.2;
+const REACH = 1.2;
 /** Каб зрабіць, трэба глядзець прыкладна туды. */
 const SIDE = 1.25;
 /** Далей за гэта ката ўжо не пагладзіць. */
@@ -27,7 +27,7 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
  * Дзве самыя зручныя справы: бліжэйшая і прама перад ёй — на клавішы правай лапы, другая — левай.
  * Калі справа адна, яе робяць абедзве клавішы.
  */
-export const pickDeeds = <T extends Pick<Deed, 'at'>>({position, heading}: {position: Point; heading: number}, deeds: readonly T[], walls: readonly Obstacle[]): Record<Paw, T | null> => {
+const pickDeeds = <T extends Pick<Deed, 'at'>>({position, heading}: {position: Point; heading: number}, deeds: readonly T[], walls: readonly Obstacle[]): Record<Paw, T | null> => {
   const near = deeds
     .map((deed) => ({deed, far: distance(position, deed.at), aside: distance(position, deed.at) < 0.25 ? 0 : Math.abs(angleTo(heading, Math.atan2(deed.at.x - position.x, deed.at.z - position.z)))}))
     .filter(({deed, far, aside}) => far < REACH && aside < SIDE && !isWalledOff(position, {x: position.x + (deed.at.x - position.x) * 0.55, z: position.z + (deed.at.z - position.z) * 0.55}, walls))
