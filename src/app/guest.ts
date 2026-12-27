@@ -1,6 +1,7 @@
 import {Matrix4, PerspectiveCamera, Vector3} from 'three';
 import type {CatName} from '../features/art-style';
 import {listenKeys} from '../features/cat-movement';
+import {createScoreboard} from '../features/contest';
 import {createBoard} from '../features/dreams';
 import {createHud, createSounds} from '../features/mischief';
 import type {Bite, Paw, Target} from '../features/mischief';
@@ -22,6 +23,7 @@ dialog.hidden = false;
 
 const hud = createHud(HUD_KEYS);
 const board = createBoard();
+const scoreboard = createScoreboard();
 const sounds = createSounds();
 const NOTHING = {left: null, right: null};
 const camera = new PerspectiveCamera();
@@ -62,11 +64,12 @@ const draw = (now: number) => {
 let drawnAt = 0;
 
 const sleepButton = find<HTMLButtonElement>('#sleep');
-const showTable = ({mischief, busy, festive, fun, news, status, dream, haze, night, sleep}: Table) => {
+const showTable = ({mischief, busy, festive, fun, news, status, contest, isAuto, dream, haze, night, sleep}: Table) => {
   hud.showMood(mischief, busy);
   hud.showFestive(festive);
   hud.showFun(fun, news);
   board.show(dream, haze, night);
+  scoreboard.show(contest, isAuto);
   sleepButton.hidden = !sleep;
   sleepButton.textContent = sleep;
   for (const name of NAMES) {

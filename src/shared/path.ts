@@ -4,7 +4,29 @@ import type {Obstacle, Point, Rect} from './collision';
 const CELL = 0.08;
 
 type Grid = {columns: number; rows: number; free: Uint8Array};
-/** Нерухомыя перашкоды не мяняюцца, таму сетку лічым адзін раз на спіс. */
+
+/** Клеткі, якія займае прадмет. Мэбля стаіць на месцы, таму яе клеткі лічым адзін раз: калі хазяйка зрушыцца, нанова лічыцца толькі яна. */
+const taken = new WeakMap<Obstacle, Map<string, readonly number[]>>();
+const takenBy = (obstacle: Obstacle, key: string, radius: number, area: Rect, {columns, rows}: Grid): readonly number[] => {
+  const known = taken.get(obstacle) ?? new Map<string, readonly number[]>();
+  taken.set(obstacle, known);
+  const cached = known.get(key);
+  if (cached) return cached;
+  const reach = radius + (obstacle.kind === 'circle' ? obstacle.radius : 0);
+  const {minX, maxX, minZ, maxZ} = obstacle.kind === 'circle' ? {minX: obstacle.x, maxX: obstacle.x, minZ: obstacle.z, maxZ: obstacle.z} : obstacle;
+  const cells: number[] = [];
+  // глядзім толькі клеткі вакол прадмета, а не ўсю кватэру
+  for (let row = Math.max(0, Math.floor((minZ - reach - area.minZ) / CELL)); row <= Math.min(rows - 1, Math.ceil((maxZ + reach - area.minZ) / CELL)); row++) {
+    for (let column = Math.max(0, Math.floor((minX - reach - area.minX) / CELL)); column <= Math.min(columns - 1, Math.ceil((maxX + reach - area.minX) / CELL)); column++) {
+      const p = {x: area.minX + column * CELL, z: area.minZ + row * CELL};
+      if (pushOut(p, radius, obstacle) !== p) cells.push(row * columns + column);
+    }
+  }
+  known.set(key, cells);
+  return cells;
+};
+
+/** Спіс перашкод часта той самы, таму гатовую сетку таксама памятаем. */
 const grids = new WeakMap<readonly Obstacle[], Map<string, Grid>>();
 const gridOf = (radius: number, obstacles: readonly Obstacle[], area: Rect): Grid => {
   const known = grids.get(obstacles) ?? new Map<string, Grid>();
@@ -15,10 +37,11 @@ const gridOf = (radius: number, obstacles: readonly Obstacle[], area: Rect): Gri
   const columns = Math.floor((area.maxX - area.minX) / CELL) + 1;
   const rows = Math.floor((area.maxZ - area.minZ) / CELL) + 1;
   const free = new Uint8Array(columns * rows).map((_, id) => {
-    const p = {x: area.minX + (id % columns) * CELL, z: area.minZ + Math.floor(id / columns) * CELL};
-    return Number(p.x >= area.minX + radius && p.x <= area.maxX - radius && p.z >= area.minZ + radius && p.z <= area.maxZ - radius && obstacles.every((o) => pushOut(p, radius, o) === p));
+    const [x, z] = [area.minX + (id % columns) * CELL, area.minZ + Math.floor(id / columns) * CELL];
+    return Number(x >= area.minX + radius && x <= area.maxX - radius && z >= area.minZ + radius && z <= area.maxZ - radius);
   });
   const grid = {columns, rows, free};
+  for (const obstacle of obstacles) for (const id of takenBy(obstacle, key, radius, area, grid)) free[id] = 0;
   known.set(key, grid);
   return grid;
 };

@@ -54,9 +54,23 @@
       </dl>
       <p class="news" data-news hidden></p>
     </section>
+    <section id="contest" aria-label="Спаборніцтва катоў">
+      <p data-lead></p>
+      <table class="score">
+        <thead><tr><td></td><th scope="col">Ачкі</th><th scope="col">Ачыўкі</th></tr></thead>
+        <tbody><tr class="marusia" data-row-marusia><th scope="row">Маруся <small data-auto-marusia hidden>праграма</small></th><td data-points-marusia></td><td data-count-marusia></td></tr><tr class="timka" data-row-timka><th scope="row">Цімка <small data-auto-timka hidden>праграма</small></th><td data-points-timka></td><td data-count-timka></td></tr></tbody>
+      </table>
+      <details>
+        <summary>Усе ачыўкі</summary>
+        <div class="list"><table><thead><tr><td></td><th scope="col" class="marusia">Маруся</th><th scope="col" class="timka">Цімка</th></tr></thead><tbody data-badges></tbody></table></div>
+        <button type="button" data-reset hidden>Пачаць лік нанова</button>
+      </details>
+    </section>
+    <p id="toast" role="status" hidden></p>
     <section id="dream" hidden>
       <h2 data-title></h2>
       <p class="catch"><span data-prey></span> <b data-caught></b></p>
+      <p class="rivals"><span class="marusia">Маруся <b data-marusia></b></span> <span class="timka">Цімка <b data-timka></b></span></p>
       <p class="bar" aria-hidden="true"><i data-left-bar></i></p>
       <p class="left" data-left></p>
       <p class="keys"><b class="marusia">Маруся</b><b class="timka">Цімка</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span data-moves></span> <kbd>Space</kbd> <span data-jump></span> <kbd>Q</kbd><kbd>E</kbd> <span>лапа</span> <i data-mouth hidden><kbd>F</kbd> <span></span></i></p>

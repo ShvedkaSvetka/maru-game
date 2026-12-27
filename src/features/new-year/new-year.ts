@@ -51,6 +51,8 @@ export const createNewYear = ({lamps, isMouthFull, ...rest}: Omit<World, 'random
     world.hit('type', 3);
     return at;
   }}));
+  /** Паміж катом і рэччу няма сцяны, і яна блізка. */
+  const isAtHand = (cat: Prankster) => ({at}: Extra) => Math.hypot(at.x - cat.position.x, at.z - cat.position.z) < 0.9 && !isWalledOff(cat.position, at, WALLS);
   return {
     object,
     gifts,
@@ -73,12 +75,12 @@ export const createNewYear = ({lamps, isMouthFull, ...rest}: Omit<World, 'random
     offersOf: (name: CatName): {paw: Extra[]; teeth: Extra[]} => {
       const cat = visitors.find((visitor) => visitor.name === name);
       if (!cat) return {paw: [], teeth: []};
-      const isClose = ({at}: Extra) => Math.hypot(at.x - cat.position.x, at.z - cat.position.z) < 0.9;
-      const isOpenTo = ({at}: Extra) => !isWalledOff(cat.position, at, WALLS);
-      const paw = [...gifts.offers(cat), ...train.offers(cat), ...globe.offers(), ...calendar.offers(cat), ...snowman.offers(cat), ...crackers.offers(cat)].filter((extra) => isClose(extra) && isOpenTo(extra));
+      const paw = [...gifts.offers(cat), ...train.offers(cat), ...globe.offers(), ...calendar.offers(cat), ...snowman.offers(cat), ...crackers.offers(cat)].filter(isAtHand(cat));
       // лямпы стаяць на тумбе ў цвёрдых блоках, іх праз сцяну не дастаць і так
-      return {paw: [...paw, ...switches().filter((extra) => isClose(extra) && cat.position.x > -2.7)], teeth: [...tinsel.teeth(cat, isMouthFull(name)), ...dishes.teeth(cat).filter(isOpenTo)]};
+      return {paw: [...paw, ...switches().filter(({at}) => Math.hypot(at.x - cat.position.x, at.z - cat.position.z) < 0.9 && cat.position.x > -2.7)], teeth: [...tinsel.teeth(cat, isMouthFull(name)), ...dishes.teeth(cat).filter(isAtHand(cat))]};
     },
+    /** Навагоднія шкоды, якія кот робіць сам, без гульца. */
+    pranksFor: (cat: Prankster): {paw: Extra[]; teeth: Extra[]} => ({paw: [...gifts.offers(cat), ...calendar.offers(cat), ...crackers.offers(cat)].filter(isAtHand(cat)), teeth: dishes.teeth(cat).filter(isAtHand(cat))}),
     isMouthFull: (name: CatName) => tinsel.holder === name,
     release: tinsel.release,
     /** Выпадковая цацка: з пасылкі. */

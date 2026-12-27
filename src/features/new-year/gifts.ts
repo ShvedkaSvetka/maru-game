@@ -107,7 +107,7 @@ export const createGifts = ({hit, annoy, say, addToy, random}: World, bits: Bits
     hit(gift.torn === TEARS ? 'crack' : 'cloth', 1);
     show();
     if (gift.torn < TEARS) return top;
-    annoy('gift');
+    annoy('gift', cat.name);
     const toy = createToy(random);
     say(cat.name, `Ого, ${{мячык: 'мячык', мышку: 'мышка', бразготку: 'бразготка'}[toy.name]}!`);
     // цацка выскоквае ў бок ката, каб яе было відаць

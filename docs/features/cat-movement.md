@@ -17,7 +17,7 @@
 - `src/features/cat-movement/cat-motion.ts` — разгон, паварот, галава. Хуткасць: `MAX_SPEED`.
 - `src/features/cat-movement/quarrel.ts` — бойка пасля пабудкі.
 - `src/features/cat-movement/keys.ts` — клавішы, асноўныя і запасныя, адзін набор на гульца.
-- `src/shared/collision.ts`, `src/shared/path.ts` — сутыкненні і пошук шляху.
+- `src/shared/collision.ts`, `src/shared/path.ts` — сутыкненні і пошук шляху. Клеткі, занятыя мэбляй, лічацца адзін раз, а хазяйка і іншае рухомае накладваюцца зверху. Таму прадмет, які трапляе ў пошук шляху, нельга мяняць на месцы: патрэбны новы аб'ект.
 - `src/features/apartment/layout.ts` — вышыні мэблі (`top`) і месцы для сну (`BEDS`).
 
 ## Абмежаванні

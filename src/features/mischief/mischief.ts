@@ -33,7 +33,7 @@ type Loose = {body: Body; object: Object3D; sound: Noise; name: string; trick: T
 /** Што выйшла з удару: разбудзіў ці стукнуў ката, або за якой рэччу цяпер сачыць вачыма. */
 export type Blow = {kind: 'woke' | 'hit'} | {kind: 'pushed'; follow: Point & {y: number}};
 type Hung = HangingToy & {isHanging: boolean};
-type World = {things: readonly LooseThing[]; toys: readonly HangingToy[]; tree: Point; obstacles: readonly Obstacle[]; area: Rect; chains: readonly Chain[]; scarf: {home: ScarfHome; material: Material}; paper: {home: Point & {y: number}; heap: Rect}; vent: Vent; /** Гірлянда пагасла ў зубах гэтага ката. */ onDark?: (name: CatName) => void; onHit: (noise: Noise, force: number) => void};
+type World = {things: readonly LooseThing[]; toys: readonly HangingToy[]; tree: Point; obstacles: readonly Obstacle[]; area: Rect; chains: readonly Chain[]; scarf: {home: ScarfHome; material: Material}; paper: {home: Point & {y: number}; heap: Rect}; vent: Vent; /** Гірлянда пагасла ў зубах гэтага ката. */ onDark?: (name: CatName) => void; /** Шкода і той, хто яе зрабіў. */ onTrick?: (by: CatName, trick: Trick) => void; onHit: (noise: Noise, force: number) => void};
 
 const UPRIGHT = new Quaternion();
 /** Ад такога ўдару аб падлогу крохкае б'ецца: гэта каля 45 см вышыні. */
@@ -52,7 +52,7 @@ const CAREFUL = 0.8;
 /** Павольней за гэта кот не ідзе, а стаіць. */
 const STANDING = 0.1;
 
-export const createMischief = ({things, toys, tree, obstacles, area, chains, scarf: {home, material}, paper: {home: holder, heap}, vent, onHit, onDark}: World) => {
+export const createMischief = ({things, toys, tree, obstacles, area, chains, scarf: {home, material}, paper: {home: holder, heap}, vent, onHit, onDark, onTrick}: World) => {
   const object = new Group();
   const fallen = new Group();
   const shards = createShards(obstacles, area);
@@ -65,6 +65,11 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
   let items: Loose[] = [];
   let fell: {name: string; isDesk: boolean}[] = [];
   let mood = createMood();
+  /** Хазяйка злуецца, а шкода залічваецца кату. */
+  const count = (trick: Trick, by?: CatName | null) => {
+    mood = annoy(mood, trick);
+    if (by) onTrick?.(by, trick);
+  };
   const dead = new Set<Chain>();
   const chews = new Map<CatName, Chewing>();
   /** Колькі секунд кот на лапах пасля скачка. */
@@ -86,7 +91,7 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
   lay();
 
   /** Цацка падае з галінкі: крыху ад ёлкі і ў той бок, куды махнулі. */
-  const drop = (toy: Hung, vx: number, vz: number): Body => {
+  const drop = (toy: Hung, vx: number, vz: number, by: CatName): Body => {
     toy.isHanging = false;
     const single = toy.take();
     fallen.add(single);
@@ -94,10 +99,11 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
     const [dx, dz] = [toy.at.x - from.x, toy.at.z - from.z];
     const out = Math.hypot(dx, dz) || 1;
     const body = createBody({x: toy.at.x, y: toy.at.y - toy.height / 2, z: toy.at.z}, toy);
+    body.by = by;
     turnWith(single, body, 0);
     shove(body, (dx / out) * 0.6 + vx, 0.7, (dz / out) * 0.6 + vz);
     items.push({body, object: single, sound: toy.sound ?? (toy.kind === 'round' ? 'bell' : 'thud'), name: toy.name, trick: null, startY: 0, breaks: toy.breaks, toy});
-    mood = annoy(mood, toy.from ? 'decor' : 'toy');
+    count(toy.from ? 'decor' : 'toy', by);
     onHit(toy.sound ?? 'bell', 1.5);
     return body;
   };
@@ -125,7 +131,7 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
     if (!breaks) return;
     shards.burst(breaks, body, {x: body.vx, z: body.vz});
     item.breaks = undefined;
-    mood = annoy(mood, 'smash');
+    count('smash', body.by);
     onHit(breaks.kind === 'shard' ? 'smash' : 'crack', 3);
     if (breaks.kind === 'key') return;
     item.object.visible = false;
@@ -194,10 +200,10 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
   };
   /** Кожныя некалькі метраў паперы — новая шкода. */
   let unrolls = 0;
-  const countPaper = () => {
+  const countPaper = (by: CatName) => {
     while (paper.used >= PAPER_TRICK * (unrolls + 1)) {
       unrolls++;
-      mood = annoy(mood, 'paper');
+      count('paper', by);
     }
   };
   /** Рэч ужо на падлозе і не на сваім месцы. */
@@ -210,7 +216,7 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
     if (paper.isEmpty || cat.isAsleep) return paper.drop();
     // стужка кладзецца крыху ззаду: там, дзе кот ужо прайшоў
     paper.drag(mouths?.[cat.name] ?? mouthOf(cat), cat.isFlying ? 0 : cat.height, {x: cat.position.x - Math.sin(cat.heading) * 0.12, z: cat.position.z - Math.cos(cat.heading) * 0.12});
-    countPaper();
+    countPaper(cat.name);
   };
   const cover = ({heading}: Prankster) => {
     scarf.spread(heading);
@@ -229,7 +235,7 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
       chews.delete(name);
       dead.add(chewing.chain);
       chewing.chain.cut(chewing.bulb);
-      mood = annoy(mood, 'lights');
+      count('lights', name);
       onHit('zap', 3);
       onDark?.(name);
     }
@@ -241,12 +247,13 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
     // скочыў з хусткай на ўвільгатняльнік — яна адразу раскрываецца пад ім
     if (holder && isOnVent(holder)) cover(holder);
     else if (holder && !holder.canReach) scarf.drop();
-    const isLoaded = cats.some(isRiding);
+    const rider = cats.find(isRiding);
+    const isLoaded = rider !== undefined;
     if (isLoaded && ride < RIDE_TIME) {
       ride += dt;
       if (ride >= RIDE_TIME) {
         ride = Infinity;
-        mood = annoy(mood, 'carpet');
+        count('carpet', rider.name);
       }
     }
     const balls: Ball[] = holder ? [[-0.1, 0.19, 0.1], [0.02, 0.19, 0.1], [0.12, 0.2, 0.085]].map(([ahead, y, radius]) => ({x: holder.position.x + Math.sin(holder.heading) * ahead, y: holder.height + y, z: holder.position.z + Math.cos(holder.heading) * ahead, radius})) : [];
@@ -292,7 +299,7 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
     /** Хазяйка гладзіць ката. */
     soothe: (dt: number) => (mood = soothe(mood, dt)),
     /** Шкода з іншай фічы. */
-    annoy: (trick: Trick) => (mood = annoy(mood, trick)),
+    annoy: count,
     /** Хазяйка пайшла: пакуль яе няма, ніхто не злуецца. */
     leave: () => (mood = leave(mood)),
     /** Хазяйка вярнулася. true — з парога бачыць беспарадак. */
@@ -357,27 +364,28 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
     /** Дзе ляжыць рэч, пакуль яе не скінулі. */
     placeOf: (name: string): (Point & {y: number}) | null => items.find((item) => item.name === name && item.trick)?.body ?? null,
     /** Удар лапай: правая змятае ўлева, левая — управа. null — рэчы ўжо няма на месцы. */
-    strike: ({heading}: Prankster, target: Target, paw: Paw, isAsleep = false): Blow | null => {
+    strike: ({name, heading}: Prankster, target: Target, paw: Paw, isAsleep = false): Blow | null => {
       const [fx, fz] = [Math.sin(heading), Math.cos(heading)];
       const side = paw === 'right' ? 1 : -1;
       if (target.kind === 'friend') {
         if (!isAsleep) return {kind: 'hit'};
-        mood = annoy(mood, 'wake');
+        count('wake', name);
         return {kind: 'woke'};
       }
-      if (target.kind === 'toy') return target.toy.isHanging ? {kind: 'pushed', follow: drop(target.toy, fz * 0.7 * side, -fx * 0.7 * side)} : null;
+      if (target.kind === 'toy') return target.toy.isHanging ? {kind: 'pushed', follow: drop(target.toy, fz * 0.7 * side, -fx * 0.7 * side, name)} : null;
       if (target.kind === 'extra') {
         const follow = target.act();
         return follow && {kind: 'pushed', follow};
       }
       if (target.kind === 'paper') {
         paper.pull();
-        countPaper();
+        countPaper(name);
         onHit('cloth', 1);
         return null;
       }
       const {item} = target;
       if (!items.includes(item)) return null;
+      item.body.by = name;
       return {kind: 'pushed', follow: shove(item.body, fx * 1.4 + fz * 0.45 * side, 0.7, fz * 1.4 - fx * 0.45 * side)};
     },
     step: (dt: number, cats: readonly Prankster[], mouths?: Record<CatName, Point & {y: number}>) => {
@@ -393,14 +401,14 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
           for (const {body, isFirm, trick, lift: way} of items) {
             if ((isFirm && trick) || way) continue;
             if (isCareful && trick) nudgeByCat(body, cat, items.map((item) => item.body), obstacles);
-            else pushByCat(body, cat);
+            else if (pushByCat(body, cat)) body.by = cat.name;
           }
         // у скачку каля ёлкі кот чапляе цацкі ўсім целам, а калі заскоквае на мэблю — не
         if (cat.isFlying && !cat.isHopping)
           for (const toy of hung) {
             const {at} = toy;
             const [x, z] = [cat.position.x + Math.sin(cat.heading) * 0.12, cat.position.z + Math.cos(cat.heading) * 0.12];
-            if (toy.isHanging && at.y > cat.height && at.y < cat.height + 0.42 && Math.hypot(at.x - x, at.z - z) < 0.16) drop(toy, Math.sin(cat.heading) * 0.5, Math.cos(cat.heading) * 0.5);
+            if (toy.isHanging && at.y > cat.height && at.y < cat.height + 0.42 && Math.hypot(at.x - x, at.z - z) < 0.16) drop(toy, Math.sin(cat.heading) * 0.5, Math.cos(cat.heading) * 0.5, cat.name);
           }
       }
       for (const item of items) {
@@ -411,7 +419,7 @@ export const createMischief = ({things, toys, tree, obstacles, area, chains, sca
         const force = stepBody(item.body, dt, obstacles, area);
         if (force) onHit(item.sound, force);
         if (item.trick && item.body.y < item.startY - 0.1) {
-          mood = annoy(mood, item.trick);
+          count(item.trick, item.body.by);
           item.trick = null;
           fell.push({name: item.name, isDesk: item.home?.thing.isDesk === true});
         }

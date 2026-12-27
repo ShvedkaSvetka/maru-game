@@ -5,7 +5,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #171631; col
 [data-view='home']:not(.dreaming) #scene:active { cursor: grabbing; }
 /* падказкі ўверсе: унізе кадра вушкі */
 .hints p, #mischief, .prompt { position: fixed; margin: 0; border-radius: 12px; background: rgb(35 26 48 / 0.62); pointer-events: none; }
-.hints p { top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; padding: 6px 12px; font-size: 13px; left: 14px; max-width: calc(100% - 28px); }
+.hints p { top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; padding: 6px 12px; font-size: 13px; left: 14px; max-width: calc(100% - 304px); }
 .hints b { margin-right: 4px; }
 .hints span { margin-left: 6px; }
 #mischief { position: fixed; left: 14px; bottom: 14px; width: 218px; padding: 8px 12px 9px; font-size: 13px; }
@@ -38,6 +38,29 @@ kbd.mouth { background: #ffc0cf; }
 .speech[hidden] { display: none; }
 @keyframes meow { 0% { scale: 0.2; } 60% { scale: 1.15; } 100% { scale: 1; } }
 .actions { position: fixed; right: 14px; bottom: 14px; }
+/* спаборніцтва катоў */
+#contest { position: fixed; top: 14px; right: 14px; width: 264px; padding: 8px 12px 10px; border-radius: 12px; background: rgb(35 26 48 / 0.62); font-size: 13px; }
+#contest p { margin: 0 0 4px; color: #ffcf8a; font-size: 15px; font-weight: 700; }
+#contest table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#contest :is(th, td) { padding: 1px 0 1px 8px; font-weight: 600; text-align: right; }
+#contest th[scope='row'] { padding-left: 0; text-align: left; }
+#contest thead th { font-size: 11px; font-weight: 500; opacity: 0.8; }
+#contest small { font-size: 11px; font-weight: 500; opacity: 0.8; }
+#contest .score [data-points-marusia], #contest .score [data-points-timka] { font-size: 16px; }
+#contest .marusia, #toast[data-by='marusia'] { color: #ffc04d; }
+#contest .timka, #toast[data-by='timka'] { color: #7fd0ff; }
+#contest .first { text-shadow: 0 0 10px currentcolor; }
+#contest summary { margin-top: 6px; cursor: pointer; }
+#contest summary:focus-visible { outline: 3px solid #ff9d55; }
+#contest .list { max-height: min(52vh, 460px); margin: 4px -6px 8px 0; padding-right: 6px; overflow-y: auto; }
+#contest .list table { table-layout: fixed; }
+#contest .list thead th { width: 58px; }
+#contest .list tbody td { opacity: 0.8; }
+#contest .list .earned { font-size: 16px; line-height: 1; opacity: 1; }
+#contest .list small { display: block; line-height: 1.2; }
+#contest [hidden], #toast[hidden] { display: none; }
+#contest button { padding: 6px 10px; font-size: 12px; }
+#toast { position: fixed; z-index: 2; top: 74px; left: 50%; margin: 0; padding: 10px 20px; border-radius: 16px; background: rgb(35 26 48 / 0.88); font-size: 19px; font-weight: 700; text-align: center; pointer-events: none; transform: translateX(-50%); animation: meow 0.35s; }
 /* сон: свая таблічка ўверсе, а панэлі кватэры схаваныя */
 #dream { position: fixed; top: 16px; left: 16px; max-width: 350px; padding: 12px 18px 14px; border-radius: 18px; background: rgb(35 26 48 / 0.62); pointer-events: none; }
 #dream[hidden], #sleep[hidden] { display: none; }
@@ -53,13 +76,15 @@ kbd.mouth { background: #ffc0cf; }
 #dream .tip { margin-top: 6px; color: #ffe0a3; font-size: 13px; }
 #dream .keys span { margin: 0 6px 0 2px; }
 #dream .keys b { margin-right: 4px; }
+#dream .rivals { display: flex; gap: 14px; font-weight: 600; }
+#dream .rivals b { font-size: 18px; font-variant-numeric: tabular-nums; }
 #dream .marusia { color: #ffc04d; }
 #dream .timka { color: #7fd0ff; }
-.dreaming .hints, .dreaming #mischief, .dreaming .actions { display: none; }
+.dreaming :is(.hints, #mischief, #contest, .actions) { display: none; }
 /* гульня ўдваіх */
 #friend, #hush, .guest #scene, .guest #duet, .guest #tidy, .guest #time { display: none; }
 .guest #friend { position: fixed; inset: 0; display: block; width: 100%; height: 100%; object-fit: fill; background: #171631; touch-action: none; }
-.guest:not(.playing) :is(.hints, #mischief, .actions, #dream, #sleep, .speech) { display: none; }
+.guest:not(.playing) :is(.hints, #mischief, #contest, #toast, .actions, #dream, #sleep, .speech) { display: none; }
 [data-mine='marusia'] #timka, [data-mine='timka'] #marusia, [data-mine='owner'] :is(#marusia, #timka), body:not([data-mine='owner']) #owner { display: none; }
 /* кім гуляць */
 #who { display: flex; gap: 2px; padding: 0; border-radius: 12px; overflow: clip; background: #35284a; }
@@ -67,7 +92,7 @@ kbd.mouth { background: #ffc0cf; }
 #who button:focus-visible { outline-offset: -3px; }
 #who [aria-pressed='true'] { background: #ffcf8a; }
 #who[hidden], .guest #who { display: none; }
-[data-mine='marusia'] #dream .timka, [data-mine='timka'] #dream .marusia { display: none; }
+[data-mine='marusia'] #dream .keys .timka, [data-mine='timka'] #dream .keys .marusia { display: none; }
 #hush:not([hidden]) { position: fixed; z-index: 2; top: 40%; left: 50%; display: block; margin: 0; padding: 12px 22px; border-radius: 16px; background: rgb(35 26 48 / 0.85); transform: translateX(-50%); }
 #together, #invited { position: fixed; z-index: 3; width: min(440px, calc(100vw - 32px)); padding: 18px 22px 20px; border: 0; border-radius: 20px; background: #2b2140; color: #fff3e2; }
 #together { inset: auto 14px 66px auto; margin: 0; }
@@ -194,4 +219,7 @@ button:focus-visible { outline: 3px solid #ff9d55; outline-offset: 3px; }
 /* у вузкім акне шкала стаіць над кнопкамі, а не пад імі */
 @media (max-width: 620px) {
   #mischief { bottom: 128px; }
+  .hints p { max-width: calc(100% - 28px); }
+  #contest { top: 96px; }
+  #contest details { display: none; }
 }

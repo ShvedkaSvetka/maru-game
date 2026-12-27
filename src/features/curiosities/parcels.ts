@@ -96,7 +96,7 @@ type World = {
   /** Кот паеў. */ onEat: (name: CatName) => void;
   /** Цацкі выскокваюць са скрынкі. */ onToys: (at: {x: number; y: number; z: number}) => void;
   /** Кот нанюхаўся мяты. */ onMint: (name: CatName) => void;
-  annoy: (trick: Trick) => void; say: (name: CatName, words: string) => void; random?: () => number;
+  annoy: (trick: Trick, by: CatName) => void; say: (name: CatName, words: string) => void; random?: () => number;
 };
 /** Пасылка кур'ера. Што ў ёй, відаць толькі тады, калі адкрыеш. */
 export const createParcels = ({hit, onEat, onToys, onMint, annoy, say, random = Math.random}: World) => {
@@ -180,7 +180,7 @@ export const createParcels = ({hit, onEat, onToys, onMint, annoy, say, random = 
         eaten++;
       }
       // піца была для хазяйкі
-      if (cargo === 'pizza') annoy('dish');
+      if (cargo === 'pizza') annoy('dish', cat.name);
       if (cargo !== 'food') say(cat.name, CARGO[cargo].bite);
       show();
       return null;

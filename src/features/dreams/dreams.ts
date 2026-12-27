@@ -1,4 +1,4 @@
-import type {Texture} from 'three';
+import type {PerspectiveCamera, Scene, Texture} from 'three';
 import {createGlow} from '../apartment';
 import type {CatModel, CatName} from '../art-style';
 import type {Noise} from '../mischief';
@@ -9,6 +9,9 @@ import {createWawel} from './wawel';
 import type {Event, Wishes} from './types';
 
 export type DreamName = 'wawel' | 'space' | 'warsaw';
+/** Каго кот злавіў ці напужаў у сне. */
+export type Catch = 'mouse' | 'alien' | 'boar' | 'dragon';
+const PREY: Record<DreamName, Catch> = {wawel: 'mouse', space: 'alien', warsaw: 'boar'};
 /** У такой чарзе сняцца. */
 const ORDER: readonly DreamName[] = ['wawel', 'space', 'warsaw'];
 /** Колькі секунд сніцца сон і колькі ён праяўляецца ці растае. */
@@ -29,21 +32,45 @@ const SOUNDS: Record<DreamName, Partial<Record<Event['kind'], Sound>>> = {
   warsaw: HOOF,
 };
 
-type World = {models: Record<CatName, CatModel>; hit: (noise: Noise, force: number) => void; say: (who: CatName, words: string) => void; glow?: Texture | null; random?: () => number; /** У тэстах — без сцэн. */ stages?: Record<DreamName, () => Dream>};
+type World = {models: Record<CatName, CatModel>; hit: (noise: Noise, force: number) => void; say: (who: CatName, words: string) => void; onCatch?: (by: CatName, prey: Catch) => void; glow?: Texture | null; random?: () => number; /** У тэстах — без сцэн. */ stages?: Record<DreamName, () => Dream>};
 
 /** Сны катоў. Пакуль сон ідзе, кватэра стаіць нерухома, а мадэлі катоў жывуць у сцэне сну. */
-export const createDreams = ({models, hit, say, random = Math.random, glow, stages}: World) => {
+export const createDreams = ({models, hit, say, onCatch, random = Math.random, glow, stages}: World) => {
   const paint = () => (glow === undefined ? (glow = createGlow()) : glow);
   const create = stages ?? {wawel: () => createWawel(paint(), models), space: () => createSpace(paint(), models), warsaw: () => createWarsaw(paint(), models)};
   const built = new Map<DreamName, Dream>();
-  let current: {name: DreamName; dream: Dream; time: number; /** Праз колькі секунд растане. */ ending: number | null} | null = null;
+  /** Сцэна будуецца адзін раз. Каты пераходзяць у яе з кватэры. */
+  const enter = (name: DreamName) => {
+    const dream = built.get(name) ?? create[name]();
+    built.set(name, dream);
+    dream.start();
+    dream.scene.add(models.marusia.root, models.timka.root);
+    dream.update(0);
+    return dream;
+  };
+  let current: {name: DreamName; dream: Dream; time: number; /** Хто колькі злавіў. */ tally: Record<CatName, number>; /** Праз колькі секунд растане. */ ending: number | null} | null = null;
   let last: DreamName | null = null;
   /** Злоўлена ва ўсіх снах. */
   let done: Record<DreamName, number> = {wawel: 0, space: 0, warsaw: 0};
   let scares = 0;
   return {
+    /** Да пачатку гульні: будуе ўсе сны і малюе кожны раз, каб потым сон пачынаўся без паўзы. */
+    prepare: (draw: (scene: Scene, camera: PerspectiveCamera) => void) => {
+      const homes = [models.marusia, models.timka].map(({root}) => ({root, home: root.parent, position: root.position.clone(), rotation: root.rotation.clone()}));
+      for (const name of ORDER) {
+        const dream = enter(name);
+        draw(dream.scene, dream.camera);
+        dream.stop();
+      }
+      for (const {root, home, position, rotation} of homes) {
+        root.removeFromParent();
+        home?.add(root);
+        root.position.copy(position);
+        root.rotation.copy(rotation);
+      }
+    },
     get now() {
-      return current && {name: current.name, scene: current.dream.scene, camera: current.dream.camera, caught: current.dream.caught, scares: current.dream.scares ?? 0, left: Math.max(0, NIGHT.last - current.time), ...TITLES[current.name]};
+      return current && {name: current.name, scene: current.dream.scene, camera: current.dream.camera, caught: current.dream.caught, tally: current.tally, scares: current.dream.scares ?? 0, left: Math.max(0, NIGHT.last - current.time), ...TITLES[current.name]};
     },
     get done() {
       return done;
@@ -59,13 +86,8 @@ export const createDreams = ({models, hit, say, random = Math.random, glow, stag
     },
     /** Сны ідуць па чарзе, першы — Вавель. */
     start: (name: DreamName = ORDER[(last === null ? 0 : ORDER.indexOf(last) + 1) % ORDER.length]) => {
-      const dream = built.get(name) ?? create[name]();
-      built.set(name, dream);
       last = name;
-      current = {name, dream, time: 0, ending: null};
-      dream.start();
-      dream.scene.add(models.marusia.root, models.timka.root);
-      dream.update(0);
+      current = {name, dream: enter(name), time: 0, tally: {marusia: 0, timka: 0}, ending: null};
       hit('jingle', 1);
     },
     /** Прачынаюцца: сон яшчэ імгненне растае. */
@@ -73,24 +95,27 @@ export const createDreams = ({models, hit, say, random = Math.random, glow, stag
       if (current && current.ending === null) current.ending = NIGHT.fade;
     },
     /** Адзін крок. Вяртае вынік, калі сон скончыўся. */
-    step: (dt: number, wishes: Wishes): {name: DreamName; caught: number} | null => {
+    step: (dt: number, wishes: Wishes): {name: DreamName; caught: number; tally: Record<CatName, number>} | null => {
       if (!current) return null;
       current.time += dt;
       if (current.time > NIGHT.last && current.ending === null) current.ending = NIGHT.fade;
       if (current.ending !== null && (current.ending -= dt) <= 0) {
-        const {name, dream} = current;
+        const {name, dream, tally} = current;
         dream.stop();
         done = {...done, [name]: done[name] + dream.caught};
         scares += dream.scares ?? 0;
         current = null;
-        return {name, caught: dream.caught};
+        return {name, caught: dream.caught, tally};
       }
       for (const {kind, by} of current.dream.step(wishes, dt)) {
         const sound = SOUNDS[current.name][kind];
         if (sound) hit(...sound);
         if (kind === 'hiss') say(by, 'Ш-ш-ш-ш!');
         if (kind === 'singed') say(by, 'Апчхі!');
+        if (kind === 'fright') onCatch?.(by, 'dragon');
         if (kind !== 'caught') continue;
+        current.tally = {...current.tally, [by]: current.tally[by] + 1};
+        onCatch?.(by, PREY[current.name]);
         hit('bell', 0.8);
         if (random() < 0.6) say(by, WORDS[current.name][Math.floor(random() * 4)]);
       }

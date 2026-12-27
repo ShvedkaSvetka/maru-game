@@ -18,12 +18,12 @@
 ## Дзе што ляжыць (`src/features/owner-play/`)
 - `play.ts` — што яна можа зрабіць побач і што робіць зараз. `owner-camera.ts` — камера.
 - `youtube.ts` — YouTube на тэлевізары, `videos.ts` — якія відэа на паліцы і як чытаць спасылкі, `screen-fit.ts` — кладзе старонку дакладна на экран тэлявізара. `notes.ts` — нататкі. `computer.ts` — акно кампутара, `address.ts` — куды вядзе радок адраса, `weather.ts` — надвор'е, `report.ts` — справаздача.
-- `cupboards.ts` — што знаходзіцца ў шафах, `treats.ts` — талеркі і пачастункі, `pranks.ts` — шкоды катоў без гульца.
+- `cupboards.ts` — што знаходзіцца ў шафах, `treats.ts` — талеркі і пачастункі. Шкоды катоў без гульца — у [contest](contest.md).
 - Самі шафы — `src/features/apartment/cupboards.ts` і `CUPBOARDS` у `layout.ts`. Хада хазяйкі — `src/features/owner/lead.ts`.
 
 ## Што лёгка наладзіць
 - Відэа на паліцы: `VIDEOS` у `videos.ts`. Колькі YouTube чакае выбару: `PATIENCE` у `youtube.ts`.
-- Як часта каты шкодзяць: `PRANK` і `PRANK_PLACES` у `pranks.ts`. Колькі кот есць і колькі чакаюць талеркі: `EATING`, `WAITING` у `treats.ts`.
+- Як часта каты шкодзяць: `PRANK.calm` у `src/features/contest/pranks.ts`. Колькі кот есць і колькі чакаюць талеркі: `EATING`, `WAITING` у `treats.ts`.
 - Калі ў шафах зноў нешта будзе: `RESTOCK` у `cupboards.ts`. Калі прыедзе замова: `ORDER_TIME` у `src/features/curiosities/curiosities.ts`.
 
 ## Абмежаванні

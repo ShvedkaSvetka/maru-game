@@ -88,7 +88,7 @@ export const createDishes = ({annoy, say, onEat, hit}: World) => {
       onEat(cat.name);
       hit('crunch', 1);
       if (dish.left === PORTIONS - 1) say(cat.name, dish.words);
-      if (dish.left === 0) annoy('dish');
+      if (dish.left === 0) annoy('dish', cat.name);
       return null;
     }})),
     tidy: () => {

@@ -118,10 +118,39 @@ describe('сны', () => {
     expect(dreams.now?.name).toBe('wawel');
     let result = null;
     for (let t = 0; t < NIGHT.last + NIGHT.fade + 0.5 && !result; t += DT) result = dreams.step(DT, wishes);
-    expect(result).toEqual({name: 'wawel', caught: 3});
+    expect(result).toEqual({name: 'wawel', caught: 3, tally: {marusia: 0, timka: 0}});
     expect(dreams.done).toEqual({wawel: 3, space: 0, warsaw: 0});
     dreams.start();
     expect(dreams.now?.name).toBe('space');
+  });
+
+  it('рыхтуюцца загадзя: сцэны гатовыя, каты зноў дома, чарга з пачатку', () => {
+    const home = new Scene();
+    const models = {marusia: model(), timka: model()};
+    home.add(models.marusia.root, models.timka.root);
+    models.timka.root.position.set(1, 0, 2);
+    const build = vi.fn(stage);
+    const dreams = createDreams({models, hit: vi.fn(), say: vi.fn(), stages: {wawel: build, space: build, warsaw: build}});
+    const drawn: number[] = [];
+    dreams.prepare((scene) => drawn.push(scene.children.length));
+    // кожны сон намаляваны разам з абодвума катамі
+    expect(drawn).toEqual([2, 2, 2]);
+    expect([dreams.now, home.children.length, models.timka.root.position.x]).toEqual([null, 2, 1]);
+    dreams.start();
+    expect([dreams.now?.name, build.mock.calls.length]).toEqual(['wawel', 3]);
+  });
+
+  it('здабыча залічваецца таму, хто злавіў', () => {
+    const at = {x: 0, y: 0, z: 0};
+    const events = [[{kind: 'caught', by: 'timka', at}], [{kind: 'fright', by: 'marusia', at}, {kind: 'caught', by: 'timka', at}], [{kind: 'scared', by: 'marusia', at}]] as const;
+    let i = 0;
+    const onCatch = vi.fn();
+    const busy = (): Dream => ({...stage(), step: () => events[i++] ?? []});
+    const dreams = createDreams({models: {marusia: model(), timka: model()}, hit: vi.fn(), say: vi.fn(), onCatch, stages: {wawel: busy, space: busy, warsaw: busy}});
+    dreams.start();
+    for (let k = 0; k < 5; k++) dreams.step(DT, wishes);
+    expect(dreams.now?.tally).toEqual({marusia: 0, timka: 2});
+    expect(onCatch.mock.calls).toEqual([['timka', 'mouse'], ['marusia', 'dragon'], ['timka', 'mouse']]);
   });
 
   it('можна прачнуцца раней', () => {

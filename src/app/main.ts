@@ -12,13 +12,15 @@ import {BALCONY_HANDLE, BALCONY_JOB, createCuriosities} from '../features/curios
 import type {Cargo, Speaker, Visitor} from '../features/curiosities';
 import {createBoard, createDreams, createLull, NIGHT} from '../features/dreams';
 import type {DreamName, Wish} from '../features/dreams';
+import {createContest, createPranks, createScoreboard} from '../features/contest';
+import type {PrankPlace} from '../features/contest';
 import {createFishSoup} from '../features/fish-soup';
 import type {Cook} from '../features/fish-soup';
 import {createHud, createMischief, createSounds} from '../features/mischief';
 import type {Bite, Paw, Prankster, Target} from '../features/mischief';
 import {approach, CHORE, createDesk, createOwner, createOwnerBody, createOwnerFigure, DESK_VIEW, inviteOf, isDoorHeld, isDressed, isOut, OWNER_RADIUS, solidOf, stepDesk, stepOwner, takeFish, TIDYING} from '../features/owner';
 import type {Errand, Job, Lead, Stroke} from '../features/owner';
-import {createComputer, createCupboards, createNotes, createOwnerCamera, createPlay, createPranks, createTreats, createYoutube, pickStage} from '../features/owner-play';
+import {createComputer, createCupboards, createNotes, createOwnerCamera, createPlay, createTreats, createYoutube, pickStage} from '../features/owner-play';
 import {createPlacards} from '../features/placard';
 import {createDecor, createNewYear} from '../features/new-year';
 import {createSurprises} from '../features/surprises';
@@ -109,9 +111,12 @@ const panel = createPanel(party, () => solo);
 const sounds = party.echo(createSounds(), ['hit', 'hiss', 'slap', 'meow'], ['purr', 'stream']);
 const decor = createDecor();
 scene.add(decor.object);
+/** Хто з катоў лепшы: ачкі і ачыўкі за шкоды і сны. */
+const contest = createContest(localStorage, () => sounds.hit('jingle', 1));
+const scoreboard = createScoreboard(contest.reset);
 const mischief = createMischief({things: apartment.things, toys: [...apartment.toys, ...decor.toys], tree: TREE, obstacles: withPeople(THING_OBSTACLES), area: HOME,
   paper: {home: PAPER, heap: {minX: 1, maxX: 1.42, minZ: 3.5, maxZ: 3.95}},
-  chains: apartment.chains, scarf: {home: SCARF_HOME, material: createScarfMaterial()}, vent: HUMIDIFIER, onHit: sounds.hit,
+  chains: apartment.chains, scarf: {home: SCARF_HOME, material: createScarfMaterial()}, vent: HUMIDIFIER, onHit: sounds.hit, onTrick: contest.add,
   onDark: (name) => {
     lingers[name] = LINGER;
     apartment.tree.push(0.3, 0.2);
@@ -141,14 +146,14 @@ const curiosities = createCuriosities({doors: apartment.doors, hit: sounds.hit, 
   },
 });
 /** Есці, піць і ў туалет. */
-const needs = createNeeds({hit: sounds.hit, say: speak, dig: (name, paw, at) => models[name].swipe(paw, at), onMess: () => mischief.annoy('floor')});
+const needs = createNeeds({hit: sounds.hit, say: speak, dig: (name, paw, at) => models[name].swipe(paw, at), onMess: (name) => mischief.annoy('floor', name)});
 /** Падарункі, цягнік, снежны шар, каляндар, снегавік, хлопушкі, стравы і мішура. */
 const newYear = createNewYear({hit: sounds.hit, annoy: mischief.annoy, say: speak, addToy: mischief.add, onEat: (name) => needs.feed(name), lamps: apartment.lamps, isMouthFull: (name) => mischief.isMouthFull(name) || soup.isHeld(name) || placards.isCarried(name)});
 /** Выпадковае: сонечны зайчык і салют. */
 const surprises = createSurprises({hit: sounds.hit, say: speak});
 scene.add(curiosities.object, needs.object, soup.object, newYear.object, surprises.object);
 /** Сны, у якія можна трапіць, пакуль хазяйка на шпацыры. */
-const dreams = createDreams({models, hit: sounds.hit, say: speak});
+const dreams = createDreams({models, hit: sounds.hit, say: speak, onCatch: contest.add});
 const board = createBoard();
 /** Колькі секунд кот яшчэ качаецца ад каціной мяты. */
 const DIZZY = 6;
@@ -189,7 +194,7 @@ const unpack = () => {
   if (cargo === 'food') feedCats('fish');
   else if (cargo) speak('owner', UNPACKED[cargo]);
 };
-const pranks = createPranks();
+const pranks = createPranks((name, spot) => (spot.isMouth ? prankBite : prankPaw)(name, spot) !== null);
 /** Устае з-за кампутара ці адыходзіць ад нататак. */
 const leaveSeat = () => play.give(null);
 const notes = createNotes({store: localStorage, onClose: leaveSeat});
@@ -518,7 +523,8 @@ const readTeeth = (name: CatName) => {
 /** Пакуль кот жуе, ён глядзіць на лямпачку; любая іншая клавіша адпускае яе. */
 const faceBulb = (name: CatName, isBusy: boolean) => {
   const chew = mischief.chewOf(name);
-  if (!chew) return undefined;
+  // без гульца кот жуе, седзячы на месцы
+  if (!chew || (callOf(name).kind === 'prank' && isInvited(name))) return undefined;
   if (isBusy || cats[name].life.kind !== 'awake') {
     mischief.release(name);
     return undefined;
@@ -637,21 +643,49 @@ const stepTreats = () => {
   if (treats.isOn && !play.isDue('serve')) treats.serve();
   for (const name of treats.step(STEP, NAMES.filter((cat) => callOf(cat).kind === 'treat' && isInvited(cat)))) wakeAt(name);
 };
-/** Пакуль гуляюць хазяйкай, каты самі знаходзяць, што скінуць. */
+/** Гэтым катом гуляе чалавек, а не праграма. */
+const isPlayed = (name: CatName) => !isMistress && (name === mine() || name === party.guest);
+/** Кот, які шкодзіць без гульца: на гэтым месцы ён сядзіць, а для праграмы «спіць». */
+const rascalAt = (name: CatName, {place, heading}: PrankPlace): Prankster => ({...toPrankster(name), position: place, height: place.y, heading, speed: 0, isFlying: false, isHopping: false, isAsleep: false, canReach: true});
+/** Што ён тут дастане лапай. null — ужо нічога. */
+const prankPaw = (name: CatName, spot: PrankPlace): {paw: Paw; target: Target} | null => {
+  const cat = rascalAt(name, spot);
+  const found = mischief.targetsOf(cat, toPrankster(other(name)), [...curiosities.balconyFor(cat), ...newYear.pranksFor(cat).paw]);
+  for (const paw of ['right', 'left'] as const) {
+    const target = found[paw];
+    if (target && target.kind !== 'friend') return {paw, target};
+  }
+  return null;
+};
+/** Што ён тут дастане зубамі: страву ці гірлянду. */
+const prankBite = (name: CatName, spot: PrankPlace): Bite | null => {
+  const cat = rascalAt(name, spot);
+  const bite = mischief.biteOf(cat, toPrankster(other(name)), newYear.pranksFor(cat).teeth);
+  return bite?.kind === 'extra' || bite?.kind === 'lights' ? bite : null;
+};
+/** Каты, якімі ніхто не гуляе, самі знаходзяць, дзе нашкодзіць, і зарабляюць ачкі. */
 const stepPranks = () => {
-  const {starts, swipes, ends} = pranks.step(STEP, NAMES.map((name) => {
+  // каты ідуць спаць — шкоды пачакаюць
+  const pace = lull.isCalled ? null : !isMistress ? 'rival' : owner.walk.stage === 'home' ? 'calm' : null;
+  const {starts, acts: deed, ends} = pranks.step(STEP, NAMES.filter((name) => !isPlayed(name)).map((name) => {
     const {kind} = callOf(name);
     const isAsleep = cats[name].life.kind === 'asleep';
     return {name, isFree: kind === null && (isAsleep || cats[name].life.kind === 'awake') && cats[name].grudge <= 0 && !isPetted(name), isThere: kind === 'prank' && isInvited(name)};
-  }), isMistress && owner.walk.stage === 'home');
+  }), pace);
   if (starts) cats[starts] = goToBed(cats[starts], bedsOf(starts));
-  if (ends && cats[ends].life.kind === 'asleep') wakeAt(ends);
-  if (!swipes || swings[swipes]) return;
-  const cat = {...toPrankster(swipes), canReach: true, isAsleep: false};
-  const {left, right} = mischief.targetsOf(cat, toPrankster(other(swipes)), curiosities.balconyOf(swipes));
-  const paw = right ? 'right' : 'left';
-  const target = right ?? left;
-  if (target && target.kind !== 'friend') swing(swipes, paw, target);
+  if (ends && cats[ends].life.kind === 'asleep') {
+    if (lull.isCalled) cats[ends] = goToBed(cats[ends], BEDS[ends]);
+    else wakeAt(ends);
+  }
+  if (!deed || swings[deed.name]) return;
+  const {name, place} = deed;
+  if (place.isMouth) {
+    const bite = prankBite(name, place);
+    if (bite) mischief.bite(rascalAt(name, place), bite);
+    return;
+  }
+  const found = prankPaw(name, place);
+  if (found) swing(name, found.paw, found.target);
 };
 /** Што рабіла хазяйка, якую вядзе гулец. */
 const stepPlay = () => {
@@ -742,7 +776,7 @@ const startDream = (name?: DreamName) => {
 const stepSleep = () => {
   memory.left = Math.max(0, memory.left - STEP);
   if (!canDream()) return lull.reset();
-  const asleep = NAMES.filter((name) => cats[name].life.kind === 'asleep' && !isAtNeed(name));
+  const asleep = NAMES.filter((name) => cats[name].life.kind === 'asleep' && !isAtNeed(name) && callOf(name).kind !== 'prank');
   // гулец ужо спіць: другі кот таксама ідзе на ложак і сну не перашкаджае
   if (!lull.isCalled && (party.guest ? NAMES : [mine()]).every((name) => asleep.includes(name))) switchSleep();
   if (lull.step(STEP, asleep.length, NAMES.some(isSteered))) startDream();
@@ -750,6 +784,7 @@ const stepSleep = () => {
 const DREAMT: Record<DreamName, string> = {wawel: 'У сне злоўлена мышак', space: 'У сне злоўлена прышэльцаў', warsaw: 'У сне злоўлена дзікоў'};
 /** Адзін крок сну. Кватэра ў гэты час стаіць нерухома. */
 const stepDream = () => {
+  contest.step(STEP);
   const wishes = forEachCat((name): Wish => ({...readKeys(name), jump: jumps.has(name), paw: paws[name] !== null, hiss: teeth.has(name)}));
   acts.clear();
   jumps.clear();
@@ -757,7 +792,7 @@ const stepDream = () => {
   for (const name of NAMES) paws[name] = null;
   const result = dreams.step(STEP, wishes);
   if (!result) return;
-  memory = {text: `${DREAMT[result.name]}: ${result.caught}`, left: 14};
+  memory = {text: `${DREAMT[result.name]}: ${result.caught}. ${contest.endDream(result.tally)}`, left: 14};
   for (const name of NAMES) {
     scene.add(models[name].root);
     models[name].root.rotation.set(0, 0, 0, 'XYZ');
@@ -768,6 +803,7 @@ const stepDream = () => {
   speak('marusia', 'Ой, гэта быў сон!');
 };
 const simulate = () => {
+  contest.step(STEP);
   sinceRefusal += STEP;
   for (const name of NAMES) {
     const isBusy = isSteered(name) || acts.has(name) || jumps.has(name) || paws[name] !== null;
@@ -830,7 +866,7 @@ const simulate = () => {
   const wasNoticed = desk.isNoticed;
   desk = stepDesk(desk, NAMES.map((name) => ({name, ...cats[name].motion.position, y: cats[name].height})), keyboard, owner.place === 'work' && owner.errand === 'work' && owner.seat === 1, STEP);
   if (desk.isNoticed && !wasNoticed) {
-    mischief.annoy('keyboard');
+    mischief.annoy('keyboard', desk.on);
     speak('owner', 'Ой, ты да мяне?');
   }
   const wasCooking = owner.dish?.stage === 'cook';
@@ -1087,6 +1123,8 @@ const showGuest = (dt: number, name: CatName) => {
   party.sendFrame({lens: lensOf(camera), signs: isShow ? {left: null, right: null, isShared: false} : {left: signOf(left), right: signOf(right), isShared: left !== null && left === right}, bite: isShow ? null : signOf(bites[name])}, head);
   party.sendTable(dt, makeTable);
 };
+/** За каго гуляе праграма. */
+const autoCats = () => forEachCat((name) => !isPlayed(name));
 /** Усе надпісы: для свайго экрана і для сябра. */
 const makeTable = (): Table => {
   const {now} = dreams;
@@ -1097,7 +1135,8 @@ const makeTable = (): Table => {
     fun: {...curiosities.done, soups, beams: surprises.caught, mice: dreams.done.wawel, dragons: dreams.scares, aliens: dreams.done.space, boars: dreams.done.warsaw},
     news: memory.left > 0 ? memory.text : treats.isOn ? 'Каты бягуць есці' : canDream() ? 'Хазяйкі няма: можна заснуць і сасніць сон' : soup.isCarried ? (isOut(owner.walk) ? 'Хазяйка вернецца і забярэ рыбку' : 'Нясі рыбку хазяйцы') : curiosities.news || newYear.news || surprises.news || (isMistress ? 'У шафах схаваныя пачастункі для катоў' : ''),
     status: statuses,
-    dream: now && {name: now.name, title: now.title, prey: now.prey, moves: now.moves, jump: now.jump, mouth: now.mouth, tip: now.tip, caught: now.caught, left: now.left}, haze: dreams.haze, night: NIGHT.last,
+    contest: contest.view, isAuto: autoCats(),
+    dream: now && {name: now.name, title: now.title, prey: now.prey, moves: now.moves, jump: now.jump, mouth: now.mouth, tip: now.tip, caught: now.caught, tally: now.tally, left: now.left}, haze: dreams.haze, night: NIGHT.last,
     sleep: sleepButton.hidden ? '' : sleepButton.textContent,
   };
 };
@@ -1137,6 +1176,7 @@ const showSleep = () => {
 };
 let lag = 0;
 let elapsed = 0;
+dreams.prepare((dream, camera) => pipeline.render([{camera, ...fullScreen()}], innerHeight, dream));
 renderer.setAnimationLoop((now) => {
   timer.update(now);
   // першы кадр можа прыйсці з адмоўнай розніцай часу
@@ -1145,6 +1185,7 @@ renderer.setAnimationLoop((now) => {
   elapsed += dt;
   for (lag += dt; lag >= STEP; lag -= STEP) (dreams.now ? stepDream : simulate)();
   showSleep();
+  scoreboard.show(contest.view, autoCats());
   if (dreams.now) return renderDream(dt);
   for (const name of NAMES) poseCat(name, dt);
   poseOwner(dt);

@@ -99,8 +99,15 @@ const faceOf = (anger: number, isAlert: boolean): Expression => (anger >= PET_AN
 
 /** Пад сталамі чалавек не ходзіць, таму для яе яны суцэльныя. */
 const solids = new WeakMap<readonly Obstacle[], Obstacle[]>();
+/** Кожны прадмет ператвараем адзін раз: па ім пошук шляху пазнае, што мэбля тая самая. */
+const solidThings = new WeakMap<Obstacle, Obstacle>();
+const solidThing = (obstacle: Obstacle) => {
+  const known = solidThings.get(obstacle) ?? {...obstacle, passUnder: false};
+  solidThings.set(obstacle, known);
+  return known;
+};
 export const solidOf = (obstacles: readonly Obstacle[]) => {
-  const known = solids.get(obstacles) ?? obstacles.map((o) => ({...o, passUnder: false}));
+  const known = solids.get(obstacles) ?? obstacles.map(solidThing);
   solids.set(obstacles, known);
   return known;
 };

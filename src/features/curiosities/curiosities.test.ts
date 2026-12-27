@@ -35,7 +35,7 @@ describe('хазяйка зачыняе балкон', () => {
   const [away, outside] = [visitor(-1, 3, 0), visitor(1.5, -1.2, 0)];
   it('кот адчыніў: яна злуецца, прыходзіць і зачыняе', () => {
     const {annoy, say, balcony} = open();
-    expect([annoy.mock.calls, say.mock.calls.length, balcony.isOpen]).toEqual([[['door']], 1, true]);
+    expect([annoy.mock.calls, say.mock.calls.length, balcony.isOpen]).toEqual([[['door', 'marusia']], 1, true]);
     expect(balcony.job).toMatchObject({isCare: true, isUrgent: true});
     balcony.close([away]);
     expect([balcony.job, balcony.isOpen]).toEqual([null, false]);
@@ -249,7 +249,7 @@ describe('кур\'ер', () => {
 
 describe('купанне ў мыйцы', () => {
   const onCounter = visitor(1.6, 2.5, Math.PI / 2, {height: 0.905});
-  const inWater = visitor(1.98, 2.56, 0, {height: BASIN.bottom});
+  const inWater = visitor(1.98, 2.56, 0, {name: 'timka', height: BASIN.bottom});
   const start = () => {
     const annoy = vi.fn();
     const bath = createBath(createDrops(), noise, annoy);
@@ -273,9 +273,10 @@ describe('купанне ў мыйцы', () => {
     expect(annoy).not.toHaveBeenCalled();
     bath.offers(onCounter)[0].act();
     run(FILL_TIME * 0.7, [inWater]);
-    expect(annoy.mock.calls).toEqual([['bath']]);
+    expect(annoy.mock.calls).toEqual([['bath', 'timka']]);
     run(HEARS_AFTER, [inWater]);
-    expect(annoy.mock.calls).toEqual([['bath'], ['flood']]);
+    // купаўся адзін, а кран адкрыў другі
+    expect(annoy.mock.calls).toEqual([['bath', 'timka'], ['flood', 'marusia']]);
     expect([bath.isAlarming, bath.baths]).toEqual([true, 1]);
   });
   it('хазяйка закрывае кран, спускае ваду, і лужына высыхае', () => {

@@ -69,7 +69,7 @@ export const createCalendar = ({hit, annoy, say, onEat, random}: World) => {
         door.isOpen = true;
         door.treat.visible = false;
         pick();
-        annoy('sweet');
+        annoy('sweet', cat.name);
         onEat(cat.name);
         hit('crunch', 1);
         say(cat.name, TREATS[Math.floor(random() * TREATS.length)]);

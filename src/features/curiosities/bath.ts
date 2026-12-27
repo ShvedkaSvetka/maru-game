@@ -2,6 +2,7 @@ import {CylinderGeometry, Group, Mesh, PlaneGeometry, Shape, ShapeGeometry} from
 import {isInside} from '../../shared/collision';
 import {BASIN} from '../apartment';
 import {NO_INK_LAYER, toon} from '../art-style';
+import type {CatName} from '../art-style';
 import type {Extra, Trick} from '../mischief';
 import type {Drops} from './drops';
 import type {Hit, Visitor} from './types';
@@ -22,7 +23,7 @@ const TAP = {x: 1.98, y: 1.1, z: 2.76} as const;
 const SPOUT = {x: 1.98, y: 1.165, z: 2.65} as const;
 
 /** Мыйка на кухні: кран, вада, купанне і лужына. */
-export const createBath = (drops: Drops, hit: Hit, annoy: (trick: Trick) => void) => {
+export const createBath = (drops: Drops, hit: Hit, annoy: (trick: Trick, by: CatName) => void) => {
   const object = new Group();
   const wet = (opacity: number) => toon('#8fd3ea', {transparent: true, opacity, depthWrite: false});
   const water = new Mesh(new PlaneGeometry(BASIN.maxX - BASIN.minX - 0.024, BASIN.maxZ - BASIN.minZ - 0.024), wet(0.66));
@@ -48,6 +49,8 @@ export const createBath = (drops: Drops, hit: Hit, annoy: (trick: Trick) => void
   }
 
   let isRunning = false;
+  /** Хто адкрыў кран: патоп на яго сумленні. */
+  let opener: CatName = 'marusia';
   let level = 0;
   /** Лужына вакол мыйкі, ад 0 да 1. */
   let spill = 0;
@@ -102,6 +105,7 @@ export const createBath = (drops: Drops, hit: Hit, annoy: (trick: Trick) => void
     },
     offers: (cat: Visitor): Extra[] => (cat.height < 0.6 || cat.position.z < 2 || cat.position.x < 1.2 ? [] : [{at: TAP, radius: 0.07, label: isRunning ? 'закрыць кран' : 'адкрыць кран', act: () => {
       isRunning = !isRunning;
+      opener = cat.name;
       isDraining = false;
       since = 0;
       hit('clink', 1);
@@ -124,7 +128,7 @@ export const createBath = (drops: Drops, hit: Hit, annoy: (trick: Trick) => void
         spill = Math.min(1, spill + dt / SPILL_TIME);
         if (spill > 0.5 && !isFlooded) {
           isFlooded = true;
-          annoy('flood');
+          annoy('flood', opener);
         }
       } else if (!bather) spill = Math.max(0, spill - dt / DRY_TIME);
 
@@ -134,7 +138,7 @@ export const createBath = (drops: Drops, hit: Hit, annoy: (trick: Trick) => void
         soaking += dt;
         if (soaking > 1 && soaking - dt <= 1) {
           baths++;
-          annoy('bath');
+          annoy('bath', bather.name);
         }
         if (sprinkle <= 0) {
           const isLively = bather.speed > 0.08;

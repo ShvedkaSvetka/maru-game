@@ -1,5 +1,6 @@
 import type {Point} from '../../shared/collision';
 import type {Hinge} from '../apartment';
+import type {CatName} from '../art-style';
 import type {Extra, Trick} from '../mischief';
 import type {Hit, Visitor} from './types';
 
@@ -10,7 +11,7 @@ export const BALCONY_HANDLE = {x: 1.9, y: 1.05, z: 0.74} as const;
 /** Адсюль яе не зачэпіць палатно, якое зачыняецца. */
 export const BALCONY_STAND = {x: 1.6, z: 1.1} as const;
 
-type World = {door: Hinge; hit: Hit; annoy: (trick: Trick) => void; say: (speaker: 'owner', words: string) => void};
+type World = {door: Hinge; hit: Hit; annoy: (trick: Trick, by: CatName) => void; say: (speaker: 'owner', words: string) => void};
 
 /** Кот на балконе, у праёме ці там, дзе пройдзе палатно: зачыняць нельга. */
 const isInWay = ({position: {x, z}}: {position: Point}) => x > 0.6 && (z < 0.2 || (z < 0.8 && x > 0.95 && x < 2.1));
@@ -26,10 +27,10 @@ export const createBalcony = ({door, hit, annoy, say}: World) => {
   };
   return {
     /** isOwnerHome — ёй ёсць што сказаць адразу. */
-    offers: ({position: {x, z}}: Visitor, isOwnerHome: boolean): Extra[] => (isOpen || z < 0 || z > 0.75 || x < 1 || x > 2.09 ? [] : [{at: {x: Math.min(1.8, Math.max(1.36, x)), y: 0.4, z: -0.16}, radius: 0.09, label: 'адчыніць балкон', act: () => {
+    offers: ({name, position: {x, z}}: Visitor, isOwnerHome: boolean): Extra[] => (isOpen || z < 0 || z > 0.75 || x < 1 || x > 2.09 ? [] : [{at: {x: Math.min(1.8, Math.max(1.36, x)), y: 0.4, z: -0.16}, radius: 0.09, label: 'адчыніць балкон', act: () => {
       set(true);
       hit('thud', 1);
-      annoy('door');
+      annoy('door', name);
       if (isOwnerHome) say('owner', 'Гэй! Хто адчыніў балкон?!');
       return null;
     }}]),

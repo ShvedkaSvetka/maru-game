@@ -42,7 +42,7 @@ describe('навагодняя кватэра', () => {
     const by = cat(big.x + 0.45, big.z, -Math.PI / 2);
     for (let i = 0; i < TEARS; i++) expect(strike(by)).toBe('раздзерці падарунак');
     expect([game.gifts.opened, world.addToy.mock.calls.length]).toEqual([1, 1]);
-    expect(world.annoy.mock.calls).toEqual([['gift']]);
+    expect(world.annoy.mock.calls).toEqual([['gift', 'marusia']]);
     const [toy] = world.addToy.mock.calls[0];
     expect(toy.isPlaything).toBe(true);
     // цацка не застаецца ўнутры скрынкі
@@ -116,7 +116,7 @@ describe('навагодняя кватэра', () => {
     expect(strike(by)).toBe('бахнуць хлопушку');
     run([], 12);
     expect(game.bits.shown).toBeGreaterThan(100);
-    expect(world.annoy.mock.calls).toEqual([['confetti']]);
+    expect(world.annoy.mock.calls).toEqual([['confetti', 'marusia']]);
     game.tidy();
     expect([game.bits.shown, game.crackers.used]).toEqual([0, 0]);
   });
@@ -126,7 +126,7 @@ describe('навагодняя кватэра', () => {
     expect(bite(cat(x + 0.1, z - 0.4, 0))).toBeUndefined();
     for (let i = 0; i < PORTIONS; i++) expect(bite(cat(x + 0.1, z - 0.3, 0, {height: y}))).toBe('з\'есці салату');
     expect(game.dishes.eaten).toBe(1);
-    expect(world.annoy.mock.calls).toEqual([['dish']]);
+    expect(world.annoy.mock.calls).toEqual([['dish', 'marusia']]);
   });
   it('мішура цягнецца следам за катом і застаецца там, дзе яе кінулі', () => {
     const {game, bite, run} = start();

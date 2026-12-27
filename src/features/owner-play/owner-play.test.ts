@@ -14,7 +14,6 @@ import {createCupboards, RESTOCK} from './cupboards';
 import {addNote, LIMITS, loadNotes} from './notes';
 import {createPlay} from './play';
 import type {PlayWorld} from './play';
-import {createPranks, PRANK, PRANK_PLACES} from './pranks';
 import {answerOf, countWords, ENOUGH, loadReport, saveReport, typeAsCat} from './report';
 import {createTreats, EATING, findSeats, WAITING} from './treats';
 import {degrees, readWeather, skyOf} from './weather';
@@ -213,35 +212,6 @@ describe('«Кушать!»', () => {
     treats.serve();
     for (let t = 0; t < WAITING + 1; t += 0.1) treats.step(0.1, []);
     expect(treats.isOn).toBe(false);
-  });
-});
-
-describe('каты шкодзяць самі', () => {
-  it.each(PRANK_PLACES.map((place) => ({...place, spot: place.place})))('кот дабіраецца: $name', ({name, spot, heading, entrances}) => {
-    const cat = send(createCat(createCatState(-1.5, 1.85, 0)), 'timka', {name, place: spot, heading, entrances, pose: 'sit', isInvite: true}, 20);
-    expect(cat.life.kind).toBe('asleep');
-    expect(distance(cat.motion.position, spot)).toBeLessThan(0.05);
-    expect(cat.height).toBeCloseTo(spot.y, 1);
-  });
-
-  it('прыходзіць, б\'е лапай некалькі разоў і сыходзіць; без хазяйкі-гульца не шкодзіць', () => {
-    const pranks = createPranks(() => 0);
-    const cats = (isThere: boolean) => [{name: 'marusia' as const, isFree: false, isThere: false}, {name: 'timka' as const, isFree: !isThere, isThere}];
-    for (let t = 0; t < 60; t += 0.5) expect(pranks.step(0.5, cats(false), false)).toEqual({});
-    let starts: string | undefined;
-    for (let t = 0; t < PRANK.first + 1 && !starts; t += 0.5) ({starts} = pranks.step(0.5, cats(false), true));
-    expect(starts).toBe('timka');
-    expect(pranks.placeOf('timka')).not.toBeNull();
-    let swipes = 0;
-    let ends: string | undefined;
-    for (let t = 0; t < 10 && !ends; t += 0.1) {
-      const step = pranks.step(0.1, cats(true), true);
-      if (step.swipes) swipes++;
-      ends = step.ends;
-    }
-    expect(swipes).toBe(PRANK.swipes);
-    expect(ends).toBe('timka');
-    expect(pranks.placeOf('timka')).toBeNull();
   });
 });
 

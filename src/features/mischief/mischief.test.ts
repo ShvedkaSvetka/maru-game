@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {HOME, HUMIDIFIER, OBSTACLES, PAPER, SCARF_HOME, TABLE, THING_OBSTACLES, TREE, WALK_AREA} from '../apartment';
 import {createCat, createCatState, stepLife} from '../cat-movement';
 import {toon} from '../art-style';
+import type {CatName} from '../art-style';
 import {createThings} from '../apartment/things';
 import {WALLS} from '../apartment/plan';
 import {createTree} from '../apartment/tree';
@@ -9,6 +10,7 @@ import {isInside, pushOut} from '../../shared/collision';
 import {CHEW_TIME, createMischief} from './mischief';
 import type {Prankster} from './mischief';
 import {annoy, calm, createMood, irritate, nameMood} from './mood';
+import type {Trick} from './mood';
 import {PAPER_TRICK, ROLL} from './paper';
 import {pickTargets} from './paw';
 import {createScarf} from './scarf';
@@ -16,13 +18,13 @@ import {createScarf} from './scarf';
 const cat = (x: number, z: number, heading: number, height = 0, more: Partial<Prankster> = {}): Prankster => ({name: 'marusia', position: {x, z}, heading, height, speed: 0, isFlying: false, isAsleep: false, canReach: true, isAngry: false, ...more});
 const far = cat(-5, 6, 0, 0, {name: 'timka', isAsleep: true, canReach: false});
 const HEAP = {minX: 1, maxX: 1.42, minZ: 3.5, maxZ: 3.95};
-const create = () => {
+const create = (onTrick?: (by: CatName, trick: Trick) => void) => {
   const tree = createTree(TREE.x - WALLS.tv.maxX);
   tree.object.position.set(TREE.x, 0, TREE.z);
   tree.object.updateMatrixWorld(true);
   const toys = tree.toys.map((toy) => ({...toy, at: tree.object.localToWorld(toy.at.clone())}));
   const chains = tree.chains.map((chain) => ({...chain, bulbs: chain.bulbs.map((bulb) => tree.object.localToWorld(bulb.clone()))}));
-  return createMischief({chains, scarf: {home: SCARF_HOME, material: toon('#1b2850')}, paper: {home: PAPER, heap: HEAP}, vent: HUMIDIFIER, things: createThings(), toys, tree: TREE, obstacles: THING_OBSTACLES, area: HOME, onHit: () => {}});
+  return createMischief({chains, scarf: {home: SCARF_HOME, material: toon('#1b2850')}, paper: {home: PAPER, heap: HEAP}, vent: HUMIDIFIER, things: createThings(), toys, tree: TREE, obstacles: THING_OBSTACLES, area: HOME, onHit: () => {}, onTrick});
 };
 const wait = (mischief: ReturnType<typeof create>, seconds: number) => {
   for (let i = 0; i < seconds * 60; i++) mischief.step(1 / 60, [far]);
@@ -54,6 +56,23 @@ const jumpAround = (targets: {x: number; z: number}[]) => {
       }
   return {jumps, angry};
 };
+
+describe('аўтар шкоды', () => {
+  it('рэч залічаная таму, хто яе скінуў, разам з тым, што яна збіла', () => {
+    const tricks: string[] = [];
+    const mischief = create((by, trick) => tricks.push(`${by} ${trick}`));
+    const prankster = cat(0.46, 0.52, 0, 0.755, {name: 'timka'});
+    for (let i = 0; i < 20; i++) {
+      const {left, right} = mischief.targetsOf(prankster, far);
+      const target = right ?? left;
+      if (target) mischief.strike(prankster, target, right ? 'right' : 'left');
+      wait(mischief, 0.6);
+    }
+    expect(tricks.length).toBeGreaterThan(3);
+    expect(tricks).toHaveLength(Object.values(mischief.mood.done).reduce((sum, count) => sum + count, 0));
+    expect(tricks.every((trick) => trick.startsWith('timka'))).toBe(true);
+  });
+});
 
 describe('шкоды', () => {
   it('сам скачок на стол, канапу ці стальніцу нічога не скідвае і хазяйку не злуе', () => {

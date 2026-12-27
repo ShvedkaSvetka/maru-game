@@ -3,7 +3,7 @@ import type {Obstacle} from '../../shared/collision';
 import type {Hinge} from '../apartment';
 import type {CatName} from '../art-style';
 import type {Stage} from '../cat-view';
-import type {Extra, Trick} from '../mischief';
+import type {Extra, Prankster, Trick} from '../mischief';
 import {createCourierFigure, createSantaFigure} from '../owner';
 import type {Stroke} from '../owner';
 import {createBalcony} from './balcony';
@@ -19,7 +19,7 @@ import type {Hit, Offers, Visitor} from './types';
 type Spot = {x: number; y: number; z: number};
 export type Speaker = CatName | 'courier' | 'owner';
 type World = {
-  doors: {balcony: Hinge; entrance: Hinge; lid: Hinge}; hit: Hit; annoy: (trick: Trick) => void; /** Пакуль вада льецца не туды, хазяйка злуецца ўсё мацней. */ irritate: (dt: number) => void;
+  doors: {balcony: Hinge; entrance: Hinge; lid: Hinge}; hit: Hit; annoy: (trick: Trick, by: CatName) => void; /** Пакуль вада льецца не туды, хазяйка злуецца ўсё мацней. */ irritate: (dt: number) => void;
   say: (speaker: Speaker, words: string) => void;
   /** Куды класці далонь, каб гладзіць гэтага ката. */
   strokeOf: (name: CatName) => Stroke;
@@ -108,7 +108,7 @@ export const createCuriosities = ({doors, hit, annoy, irritate, say, strokeOf, o
       return balcony.isOpen;
     },
     /** Адчыніць балкон без гульца: кот шкодзіць сам. */
-    balconyOf: (name: CatName): Extra[] => visitors.filter((cat) => cat.name === name).flatMap((cat) => balcony.offers(cat, isOwnerHome)),
+    balconyFor: (cat: Prankster): Extra[] => balcony.offers({...cat, isStill: true}, isOwnerHome),
     /** Хазяйцы трэба зачыніць балкон. */
     get job() {
       return balcony.job;

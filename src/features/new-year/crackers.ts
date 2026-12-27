@@ -41,7 +41,7 @@ export const createCrackers = ({hit, annoy, say}: World, bits: Bits) => {
         cracker.isUsed = true;
         bits.burst({...at, y: cracker.y + TALL + 0.02}, {count: 130, force: 3.1, colors: CONFETTI, isUp: true});
         hit('pop', 1);
-        annoy('confetti');
+        annoy('confetti', cat.name);
         say(cat.name, 'Ой! Бах!');
         return {...at, y: at.y + 0.35};
       }};

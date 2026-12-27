@@ -1,3 +1,4 @@
+import type {CatName} from '../art-style';
 import {isInside, pushOut} from '../../shared/collision';
 import type {Obstacle, Point, Rect} from '../../shared/collision';
 
@@ -11,6 +12,8 @@ export type Body = {
   on: Body | null;
   /** Высокая рэч павалілася набок. */
   isTipped: boolean;
+  /** Хто крануў рэч апошнім: яму залічаць шкоду. */
+  by?: CatName;
 };
 /** Кот для рэчаў — два кругі: тулава і галава. */
 export type Pusher = {position: Point; heading: number; speed: number; height: number};
@@ -43,6 +46,7 @@ export const stepBody = (body: Body, dt: number, obstacles: readonly Obstacle[],
     // апора з'ехала: рэч крыху разганяецца ад яе сярэдзіны
     const {on} = body;
     shove(body, on.vx * 0.7 + (body.x - on.x) * 4, 0.3, on.vz * 0.7 + (body.z - on.z) * 4);
+    body.by = on.by;
   }
   if (body.isStill) return 0;
   body.vy -= GRAVITY * dt;
@@ -99,6 +103,7 @@ export const separate = (bodies: readonly Body[]) => {
       a.z -= nz * overlap * 0.5;
       const push = Math.max(0.1, hit * 0.6);
       shove(b, b.vx + nx * push, b.vy, b.vz + nz * push);
+      b.by = a.by ?? b.by;
       b.x += nx * overlap * 0.5;
       b.z += nz * overlap * 0.5;
       if (hit > 0) {
