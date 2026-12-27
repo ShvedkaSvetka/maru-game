@@ -9,10 +9,11 @@ import {CAT_RADIUS} from '../cat-movement';
 import type {Bed} from '../cat-movement';
 import {clearDistance} from '../cat-view';
 import type {Stage} from '../cat-view';
+import {CLOSEUP} from './closeup';
 import {createSign} from './sign';
 
-/** Колькі секунд кот паказвае плакат, пакуль хазяйка не пойдзе прыбіраць. */
-export const SHOW = 2.2;
+/** Колькі секунд кот паказвае плакат, пакуль хазяйка не пойдзе прыбіраць: пакуль ён буйна на экране. */
+export const SHOW = CLOSEUP;
 /** З такой адлегласці яна бачыць плакат. */
 export const REACH = 1.25;
 /** Столькі секунд без клавіш кот, якога перахапіў гулец, чакае, перш чым пабегчы далей. */

@@ -21,7 +21,7 @@ import type {Bite, Paw, Prankster, Target} from '../features/mischief';
 import {approach, CHORE, createDesk, createOwner, createOwnerBody, createOwnerFigure, DESK_VIEW, inviteOf, isDoorHeld, isDressed, isOut, OWNER_RADIUS, solidOf, stepDesk, stepOwner, takeFish, TIDYING} from '../features/owner';
 import type {Errand, Job, Lead, Stroke} from '../features/owner';
 import {createComputer, createCupboards, createNotes, createOwnerCamera, createPlay, createTreats, createYoutube, pickStage} from '../features/owner-play';
-import {createPlacards} from '../features/placard';
+import {createCloseup, createPlacards} from '../features/placard';
 import {createDecor, createNewYear} from '../features/new-year';
 import {createSurprises} from '../features/surprises';
 import {actionOf, createPanel, createParty, lensOf} from '../features/together';
@@ -200,11 +200,14 @@ const leaveSeat = () => play.give(null);
 const notes = createNotes({store: localStorage, onClose: leaveSeat});
 const computer = createComputer({store: localStorage, onOrder: curiosities.order, onSent: () => speak('owner', 'Справаздачу здала!'), onClose: leaveSeat});
 scene.add(cupboards.object, treats.object, notes.object);
+/** Плакат буйна на ўвесь экран: яго бачаць абодва гульцы. */
+const closeup = party.echo(createCloseup(), ['show', 'hide'], []);
 /** Кот пакакаў і нясе хазяйцы плакат, каб прыбрала. */
 const placards = createPlacards({obstacles: withPeople(OBSTACLES), ceiling: HEIGHT, onShow: (name) => {
   models[name].meow();
   sounds.meow(name);
   speak(name, 'Мяў! Прыбяры, калі ласка');
+  closeup.show();
 }});
 scene.add(placards.object);
 /** Месцы, дзе кот можа легчы: ложак, канапа і апошняе, куды яго цягне зараз. */
@@ -338,6 +341,7 @@ const tidy = () => {
   cupboards.tidy();
   pranks.reset();
   placards.reset();
+  closeup.hide();
   soups = 0;
   owner = {...owner, dish: null, chore: null, worked: 0, isRaging: false};
 };
@@ -1216,6 +1220,7 @@ renderer.setAnimationLoop((now) => {
   if (isInside && speaker === 'owner') camera.getWorldDirection(head).add(camera.position).y += 0.2;
   if (party.guest) showGuest(dt, party.guest);
   hud.showSpeech(dt, head, camera, screen);
+  closeup.update(dt, head, camera);
   for (const name of NAMES) {
     // пакуль кот жуе або ляціць на хустцы, подпісы не засланяюць карцінку
     const isShow = view !== 'home' && ['chew', 'show'].includes(shotOf(name));

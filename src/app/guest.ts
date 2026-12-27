@@ -5,6 +5,7 @@ import {createScoreboard} from '../features/contest';
 import {createBoard} from '../features/dreams';
 import {createHud, createSounds} from '../features/mischief';
 import type {Bite, Paw, Target} from '../features/mischief';
+import {createCloseup} from '../features/placard';
 import {answerInvite, isGuestKey, readHost, showCode} from '../features/together';
 import type {Frame, Sign, ToHost} from '../features/together';
 import {HUD_KEYS} from './hud-keys';
@@ -24,6 +25,7 @@ dialog.hidden = false;
 const hud = createHud(HUD_KEYS);
 const board = createBoard();
 const scoreboard = createScoreboard();
+const closeup = createCloseup();
 const sounds = createSounds();
 const NOTHING = {left: null, right: null};
 const camera = new PerspectiveCamera();
@@ -57,7 +59,9 @@ const draw = (now: number) => {
     hud.showPrompts(name, name === mine ? targets : NOTHING, name === mine ? camera : null, screen);
     hud.showBite(name, name === mine ? (bite as (Sign & Bite) | null) : null, name === mine ? camera : null, screen);
   }
-  hud.showSpeech(Math.min(0.1, (now - drawnAt) / 1000), head.fromArray(frame.head), camera, screen);
+  const dt = Math.min(0.1, (now - drawnAt) / 1000);
+  hud.showSpeech(dt, head.fromArray(frame.head), camera, screen);
+  closeup.update(dt, head, camera);
   drawnAt = now;
   find('#hush').hidden = performance.now() - seenAt < HUSH;
 };
@@ -78,13 +82,15 @@ const showTable = ({mischief, busy, festive, fun, news, status, contest, isAuto,
     hint.querySelector('em')!.textContent = status[name];
   }
 };
-/** Гукі, якія можа паклікаць гульня. */
-const PLAY: Record<string, ((...args: never[]) => void) | undefined> = {hit: sounds.hit, hiss: sounds.hiss, slap: sounds.slap, meow: sounds.meow, purr: sounds.purr, stream: sounds.stream};
+/** Гукі і буйны плакат, якія можа паклікаць гульня. */
+const PLAY: Record<string, ((...args: never[]) => void) | undefined> = {hit: sounds.hit, hiss: sounds.hiss, slap: sounds.slap, meow: sounds.meow, purr: sounds.purr, stream: sounds.stream, show: closeup.show, hide: closeup.hide};
 
 const end = (heading: string, words: string) => {
   [isOpen, frame] = [false, null];
   sounds.purr(false);
   sounds.stream(false);
+  closeup.hide();
+  closeup.update(0, head, camera);
   for (const name of NAMES) {
     hud.showPrompts(name, NOTHING, null, {x: 0, y: 0, width: 1, height: 1});
     hud.showBite(name, null, null, {x: 0, y: 0, width: 1, height: 1});
